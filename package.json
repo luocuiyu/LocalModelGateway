@@ -1,0 +1,71 @@
+{
+  "name": "local-model-gateway",
+  "version": "0.5.2",
+  "private": true,
+  "description": "本机多 CLI 模型 API 网关",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  },
+  "devDependencies": {
+    "electron": "^43.4.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "local.luocuiyu.modelgateway",
+    "productName": "Local Model Gateway",
+    "directories": {
+      "output": "release"
+    },
+    "artifactName": "LocalModelGateway-${version}-Setup.${ext}",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "tray.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": ".",
+        "to": "gateway",
+        "filter": [
+          "server.mjs",
+          "index.html",
+          "ui.css",
+          "config.json",
+          "vendor-icons/**",
+          "free-llm-router/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "luocuiyu",
+        "repo": "LocalModelGateway"
+      }
+    ]
+  }
+}

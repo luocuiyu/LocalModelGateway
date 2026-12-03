@@ -1,1 +1,77 @@
 # Local Model Gateway
+
+本机运行的 Windows 模型 API 网关。CLI 使用本机 API Key 调用 Kilo 免费模型，也可接入 WorkBuddy。运行、模型目录和 API 服务都不需要 DSH。
+
+## 启动
+
+安装版：从 [GitHub Releases](https://github.com/luocuiyu/LocalModelGateway/releases) 下载并运行安装包，之后从开始菜单打开。桌面窗口会启动本机 API 服务。点击窗口右上角的关闭按钮会隐藏到系统托盘，API 服务继续运行；双击托盘图标可重新打开，右键托盘图标选择“退出并停止服务”才会结束由桌面程序启动的服务。
+
+源码运行：需要 Node.js 20 或更新版本，执行 `npm install` 和 `npm start`。双击 `start.cmd` 可单独启动网页版后台。
+
+服务只监听 `127.0.0.1`。管理页可以生成、重新生成和撤销 API Key；完整 Key 会在弹窗中显示，用户复制后自行关闭。旧 Key 无法找回，可以重新生成，但重新生成后旧 Key 立即失效。Key 的 SHA-256 摘要保存在 `%USERPROFILE%\.local-model-gateway\api-keys.json`，原始 Key 不落盘。
+
+## CLI 配置
+
+支持 Anthropic Messages API：
+
+```text
+ANTHROPIC_BASE_URL=http://127.0.0.1:8780
+ANTHROPIC_API_KEY=<在管理页生成的 Key>
+```
+
+客户端可使用 `GET /v1/models` 和 `POST /v1/messages`。模型 ID 来自已连接的上游目录，也支持 `config.json` 里的别名映射。
+
+“上游模型”页先按 WorkBuddy、Kilo 免费模型、Free-LLM Router、本机 OpenCode 分类，再按模型厂商分组。WorkBuddy 还可切换国内版、国际版；厂商下拉框可进一步筛选，搜索范围随来源、区域和厂商联动。厂商明确时显示对应品牌图标；无法确认归属的模型放在“未标明厂商”并使用通用图标。模型以卡片展示，每个模型都可点击“测试”，软件会发送一条简短请求并显示可用状态、耗时或上游错误。
+模型列表显示上游提供的积分倍率、最大输入与输出 token 数；上游未提供倍率时显示“未提供”，不会推断成免费。
+显示名称后也会附上已知倍率，例如 `模型名称 · x1.00`；上游未提供倍率时不追加。
+每个模型 ID 后的复制图标可一键复制完整 ID（包括 `cn/` 或 `global/` 前缀）。
+“一键测试全部”会以最多两个并发请求测试当前目录中的全部模型，并实时显示进度与结果汇总。
+
+大部分厂商图标选自 [Lobe Icons](https://github.com/lobehub/lobe-icons) `@lobehub/icons-static-svg` 1.106.0，按 MIT 许可证随安装包附带；许可证见 `vendor-icons/LOBEHUB-LICENSE.txt`。Particle AI 与 Recursive AI 的图标取自各自官网 [Particle](https://particle.ai/) 和 [Recursive](https://recursive.com/)；自动路由与未标明厂商使用本项目绘制的通用图标。
+
+OpenAI Chat Completions 兼容入口为 `POST http://127.0.0.1:8780/v1/chat/completions`，Base URL 填 `http://127.0.0.1:8780/v1`，API Key 填管理页生成的 Key。该入口目前会先收集上游回复，再返回流式格式；长回复的首字延迟较高。
+
+## Kilo 免费模型
+
+借鉴 [dsh-our-free-model](https://github.com/Ebony-Vinyl/dsh-our-free-model) 使用的 Kilo 公开免费模型通道，网关直接连接 Kilo API，不通过 DSH、本机插件进程或插件 Key。可用模型从上游实时读取，仅显示 `isFree` 模型；数量和可用性以当前上游返回为准。
+
+模型 ID 以 `kilo/` 为前缀，例如 `kilo/kilo-auto/free`。同一把本机 API Key 可通过 Anthropic Messages 或 OpenAI Chat Completions 调用。两种格式的流式输出均可使用；Anthropic 请求会转换成 Kilo 的 OpenAI Chat 格式。模型目录中的“测试”会发送一条短请求；限额或网络错误会显示在测试结果里。
+
+Kilo 免费模型无需上游 Key，但需要联网。上游公开目录标注免费模型的提示词可能被记录或用于改进服务，请勿提交敏感信息。
+
+## 本机 OpenCode 免费模型
+
+需要本机安装并已配置 OpenCode CLI。网关会自动启动一个只监听随机本机端口的 OpenCode 服务，使用临时密码连接，退出网关时关闭该服务。模型列表从本机 OpenCode 获取，只显示其已连接的免费文本模型。模型 ID 以 `opencode/` 开头，例如 `opencode/mimo-v2.6-flash-free`。CLI 仍使用本软件生成的 API Key 和原有 Base URL。
+
+OpenCode 免费模型通过本机 OpenCode 的会话 API 调用，避免直接从外部客户端访问免费推理接口而收到 `429 FreeUsageLimitError`。支持 OpenAI Chat Completions 和 Anthropic Messages 的纯文本请求；响应会在 OpenCode 完成生成后一次性返回，流式请求也会在完成后发送结果。目前不支持客户端工具调用、图片或文件，遇到这类请求会明确报错。每次请求使用独立临时会话并在结束后删除；OpenCode 在独立临时工作目录运行，禁用命令执行、文件写入和联网工具。上游自身的免费额度和限流仍然适用。
+
+## Free-LLM Router
+
+安装包内置 [Free-LLM Router](https://github.com/nejib1/Free-LLM) 1.3.0 的本地服务和模型目录。启动网关时会在随机本机端口启动 Router，不需要另外安装 Node、DSH 或单独运行 Router。管理页的“配置 Free-LLM 供应商 Key”会打开 Router 自带的本地管理页；可以添加 Groq、Gemini、OpenRouter 等供应商的免费 Key。Router 会将这些 Key 加密保存在 `%USERPROFILE%\.local-model-gateway\free-llm\`。没有供应商 Key 时，目录中仍可列出 Router 当前可用的访客模型和 `auto` 自动路由配置；具体可用性与额度由上游决定。
+
+Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/auto:coding`。CLI 继续使用本软件生成的 API Key 和原有 Base URL，可调用 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses (`POST /v1/responses`)；软件内部再转发到 Router。`free-llm/auto` 会按 Router 的策略选择模型，失败时尝试其他可用免费上游。模型测试结果显示当前一次实际请求的状态。供应商 Key 不写入本机网关的 Key 列表，也不会随模型列表返回。
+
+## WorkBuddy 凭据
+
+WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
+
+仍可手动导入包含 `auth.accessToken` 和 `auth.refreshToken` 明文字符串的旧版凭据 JSON。凭据保存在 `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`。桌面端新版 `.info` 文件含 `$wbEncrypted` 加密对象，不能直接导入。未登录时，其他模型来源及本机 API Key 功能照常工作。
+
+API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个请求通过 `Authorization: Bearer <key>` 或 `x-api-key: <key>` 校验。
+
+## 数据与配置
+
+- `config.json`：监听端口、默认区域和模型别名。
+- `%USERPROFILE%\.local-model-gateway\api-keys.json`：仅保存本地 API Key 的哈希和展示元数据。
+- `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`：可选的 WorkBuddy 凭据，按国内版和国际版分目录保存。
+- `%USERPROFILE%\.local-model-gateway\free-llm\`：Free-LLM Router 的加密供应商 Key、目录缓存与状态。
+
+## 更新
+
+桌面窗口的“软件更新”区域可检查、下载并重启安装更新。更新配置指向 GitHub 仓库 `luocuiyu/LocalModelGateway`；该仓库和带安装包的 Release 发布后，更新功能才能取得新版本。构建安装包使用 `npm run dist`。
+
+## 当前边界
+
+- 目前接入 Kilo 公开免费模型、本机 OpenCode 免费模型、Free-LLM Router 和可选的 WorkBuddy；后续可继续增加其他上游适配器。
+- WorkBuddy 的 OpenAI Chat Completions 流式响应仍会先收集完整上游回复；Kilo 的流式响应直接透传。
+- 更新代码已接入，正式更新依赖新软件的 GitHub Releases 发布渠道。
