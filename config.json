@@ -1,0 +1,12 @@
+{
+  "host": "127.0.0.1",
+  "port": 8780,
+  "defaultRegion": "cn",
+  "aliases": {
+    "claude-opus-4-8": "cn/deepseek-v4-pro",
+    "claude-opus-4-7": "cn/deepseek-v4-pro",
+    "claude-sonnet-4-6": "cn/deepseek-v4-pro",
+    "claude-sonnet-4-5": "cn/deepseek-v4-pro",
+    "claude-haiku-4-5": "cn/deepseek-v4.1-flash"
+  }
+}
