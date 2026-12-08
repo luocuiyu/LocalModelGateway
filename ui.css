@@ -139,6 +139,7 @@ h3 { margin-bottom: 0; font-size: 14px; font-weight: 600; }
 .kbot-usage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .kbot-usage span { padding: 9px 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-3); font-size: 12px; }
 .kbot-usage strong { margin-left: 6px; color: var(--ink); font-weight: 600; }
+.kbot-usage small { display: block; margin-top: 3px; color: var(--ink-3); font-size: 11px; }
 .file-button { position: relative; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 

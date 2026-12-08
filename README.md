@@ -61,6 +61,8 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
 
+总览页同时显示国内版与国际版的剩余积分、总额和套餐明细；刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
+
 仍可手动导入包含 `auth.accessToken` 和 `auth.refreshToken` 明文字符串的旧版凭据 JSON。凭据保存在 `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`。桌面端新版 `.info` 文件含 `$wbEncrypted` 加密对象，不能直接导入。未登录时，其他模型来源及本机 API Key 功能照常工作。
 
 API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个请求通过 `Authorization: Bearer <key>` 或 `x-api-key: <key>` 校验。
