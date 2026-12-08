@@ -369,6 +369,34 @@ function chatHeaders (cred) {
   return headers
 }
 
+const workbuddyCreditsCache = new Map()
+async function workbuddyCredits (region, force = false) {
+  const cached = workbuddyCreditsCache.get(region)
+  if (!force && cached && Date.now() - cached.at < 60000) return cached.value
+  const cred = await refreshIfNeeded(credentialFor(region))
+  const endpoint = region === 'cn'
+    ? 'https://www.workbuddy.cn/billing/meter/get-user-resource-summary'
+    : 'https://www.workbuddy.ai/v2/billing/meter/get-user-resource'
+  const body = region === 'cn' ? {} : { PageNumber: 1, PageSize: 100, ProductCode: 'p_tcaca', Status: [0, 3], OnlyValidPeriod: true }
+  const response = await postJson(endpoint, {
+    Authorization: `Bearer ${cred.accessToken}`, 'Content-Type': 'application/json', 'X-Product': 'SaaS',
+    'X-User-Id': String(cred.uid || ''), 'User-Agent': PRODUCT_UA,
+  }, body, 20000)
+  let doc
+  try { doc = JSON.parse(response.body) } catch { throw new Error(`积分接口返回 HTTP ${response.status}，响应不是 JSON。`) }
+  if (response.status !== 200 || doc.code !== 0) throw new Error(`积分接口返回 HTTP ${response.status}：${doc.msg || doc.message || '查询失败'}`)
+  let value
+  if (region === 'cn') {
+    const groups = (Array.isArray(doc.data?.CreditGroups) ? doc.data.CreditGroups : []).filter(group => Number(group.CycleTotalCapacity) > 0)
+    value = { region, remaining: Number(doc.data?.TotalCredits ?? 0), total: groups.reduce((sum, group) => sum + Number(group.CycleTotalCapacity || 0), 0), groups: groups.map(group => ({ name: group.Name, remaining: Number(group.CycleRemainCapacity || 0), total: Number(group.CycleTotalCapacity || 0) })) }
+  } else {
+    const accounts = Array.isArray(doc.data?.Response?.Data?.Accounts) ? doc.data.Response.Data.Accounts : []
+    value = { region, remaining: accounts.reduce((sum, item) => sum + Number(item.CycleCapacityRemainPrecise || 0), 0), total: accounts.reduce((sum, item) => sum + Number(item.CycleCapacitySizePrecise || 0), 0), groups: accounts.map(item => ({ name: item.PackageName || '套餐', remaining: Number(item.CycleCapacityRemainPrecise || 0), total: Number(item.CycleCapacitySizePrecise || 0), resetAt: item.CycleEndTime })) }
+  }
+  workbuddyCreditsCache.set(region, { at: Date.now(), value })
+  return value
+}
+
 function streamChat (cred, body, signal) {
   return new Promise((resolve, reject) => {
     const target = new URL(`${chatBase(cred)}/v2/chat/completions`)
@@ -1707,6 +1735,15 @@ const server = http.createServer((req, res) => {
         const [models, usage] = await Promise.all([listKbotModels(account), readKbotUsage(account)])
         writeJson(res, 200, { available: true, name: account.nickname, models: models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length, usage: { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week } })
       }).catch(error => writeJson(res, 200, { available: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }))
+      return
+    }
+    if (route === '/admin/workbuddy/credits' && req.method === 'GET') {
+      Promise.allSettled(['cn', 'global'].map(region => workbuddyCredits(region, url.searchParams.get('refresh') === '1'))).then(results => {
+        writeJson(res, 200, { regions: Object.fromEntries(results.map((result, index) => {
+          const region = ['cn', 'global'][index]
+          return [region, result.status === 'fulfilled' ? { available: true, ...result.value } : { available: false, message: result.reason.message }]
+        })) })
+      })
       return
     }
     if (route === '/admin/kbot/connect' && req.method === 'POST') {
