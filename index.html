@@ -53,7 +53,10 @@
             <div class="source-row"><div class="source-row-text"><strong>Kilo 免费模型</strong><small id="kilo-detail">检测公开接口…</small></div><span class="badge" id="kilo-badge">检测中</span></div>
             <div class="source-row"><div class="source-row-text"><strong>Free-LLM Router</strong><small id="free-llm-detail">正在启动…</small></div><span class="badge" id="free-llm-badge">检测中</span></div>
             <div class="source-row"><div class="source-row-text"><strong>本机 OpenCode</strong><small id="opencode-detail">正在连接本机服务…</small></div><span class="badge" id="opencode-badge">检测中</span></div>
+            <div class="source-row"><div class="source-row-text"><strong>夸克 KBot</strong><small id="kbot-detail">正在检查夸克登录状态…</small></div><span class="badge" id="kbot-badge">检测中</span></div>
           </div>
+          <div class="kbot-usage" id="kbot-usage" hidden></div>
+          <div class="source-actions"><button class="button" id="kbot-connect" type="button">连接夸克 KBot</button><a class="text-link" id="kbot-download" href="https://www.quark.cn/" target="_blank" rel="noopener" hidden>安装夸克 <span aria-hidden="true">↗</span></a></div>
           <div class="source-actions"><label class="select-wrap"><span class="sr-only">WorkBuddy 区域</span><select id="wb-region"><option value="cn">国内版</option><option value="global">国际版</option></select></label><button class="button" id="wb-login" type="button">登录 WorkBuddy</button><span id="wb-login-status" role="status" aria-live="polite"></span><label class="button file-button">导入 WorkBuddy 凭据<input id="wb-import" type="file" accept=".json,application/json"></label><a class="text-link" id="free-llm-settings" href="#" target="_blank" rel="noopener" hidden>配置供应商 Key <span aria-hidden="true">↗</span></a></div>
         </section>
       </div>
@@ -124,6 +127,8 @@
     async function loadHealth(){try{const h=await json('/healthz');$('accounts').innerHTML=`国内版 ${h.regions.cn} 个账号 · 国际版 ${h.regions.global} 个账号`;$('upstream-badge').textContent=h.regions.cn+h.regions.global>0?'已连接':'未连接'}catch(e){$('accounts').textContent=e.message;$('upstream-badge').textContent='不可用'}}
     async function loadKilo(){try{const result=await json('/admin/kilo/status');$('kilo-badge').textContent=result.available?'已连接':'未连接';$('kilo-detail').textContent=result.available?`${result.models} 个免费模型 · 直连公开接口`:result.message}catch(e){$('kilo-badge').textContent='不可用';$('kilo-detail').textContent=e.message}}
     async function loadOpenCode(){try{const result=await json('/admin/opencode/status');$('opencode-badge').textContent=result.available?'已连接':'不可用';$('opencode-detail').textContent=result.available?`${result.models} 个本机免费模型 · 支持文本对话`:result.message}catch(e){$('opencode-badge').textContent='不可用';$('opencode-detail').textContent=e.message}}
+    async function loadKbot(){try{const result=await json('/admin/kbot/status');$('kbot-badge').textContent=result.available?'已连接':'未连接';$('kbot-detail').textContent=result.available?`${result.name||'夸克账号'} · ${result.models} 个模型`:result.message;$('kbot-download').hidden=result.available;const usage=$('kbot-usage');usage.hidden=!result.available;if(result.available){const u=result.usage,fmt=v=>Number(v||0).toLocaleString('zh-CN',{maximumFractionDigits:2});usage.innerHTML=`<span>可用额度 <strong>${fmt(u.credits)} / ${fmt(u.total)}</strong></span><span>5 小时 <strong>${fmt(u.fiveHours?.remaining)} / ${fmt(u.fiveHours?.limit)}</strong></span><span>7 天 <strong>${fmt(u.week?.remaining)} / ${fmt(u.week?.limit)}</strong></span>`}}catch(e){$('kbot-badge').textContent='不可用';$('kbot-detail').textContent=e.message}}
+    $('kbot-connect').onclick=async()=>{try{const result=await json('/admin/kbot/connect',{method:'POST',body:'{}'});if(!result.opened){$('kbot-download').hidden=false;notice(result.message,true);return}toast('已打开夸克，请在夸克中登录 KBot');setTimeout(async()=>{await loadKbot();await loadModels(true)},8000)}catch(e){notice(e.message,true)}}
     let freeLlmReady=false,freeLlmRetries=0
     async function loadFreeLlm(){try{const result=await json('/admin/free-llm/status');$('free-llm-badge').textContent=result.available?'已连接':'未连接';$('free-llm-detail').textContent=result.available?`${result.models} 个模型可用 · ${result.providersWithKeys} 个供应商已配置 Key`:result.message;const link=$('free-llm-settings');link.hidden=!result.available;if(result.available){link.href=result.dashboardUrl;if(!freeLlmReady){freeLlmReady=true;loadModels(true)}}else if(result.message?.includes('正在启动')&&freeLlmRetries++<20)setTimeout(loadFreeLlm,1000)}catch(e){$('free-llm-badge').textContent='不可用';$('free-llm-detail').textContent=e.message}}
     $('wb-import').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const credential=JSON.parse(await file.text());await json('/admin/workbuddy/import',{method:'POST',body:JSON.stringify({region:$('wb-region').value,credential})});toast('WorkBuddy 凭据已导入');await loadHealth();await loadModels(true)}catch(error){notice(error.message,true)}finally{e.target.value=''}}
@@ -132,7 +137,8 @@
       {id:'workbuddy',name:'WorkBuddy',detail:'国内版与国际版',mark:'W',number:'01'},
       {id:'kilo',name:'Kilo 免费模型',detail:'公开免费模型',mark:'K',number:'02'},
       {id:'free-llm',name:'Free-LLM Router',detail:'多供应商自动路由',mark:'F',number:'03'},
-      {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话',mark:'O',number:'04'}
+      {id:'opencode',name:'本机 OpenCode',detail:'复用本机 OpenCode · 文本对话',mark:'O',number:'04'},
+      {id:'kbot',name:'夸克 KBot',detail:'夸克浏览器账号 · 7 个聊天模型',mark:'Q',number:'05'}
     ]
     let activeSource='workbuddy',selectedRegion='all',selectedVendor='all',sourceTouched=false
     let modelsData=[],batchRunning=false,modelLoadVersion=0
@@ -300,12 +306,12 @@
     $('vendor-filter').onchange=e=>{selectedVendor=e.target.value;renderModels()}
     $('workbuddy-regions').querySelectorAll('[data-region]').forEach(button=>button.onclick=()=>{selectedRegion=button.dataset.region;renderModels()})
     $('test-all').onclick=testAllModels
-    $('refresh-models').onclick=()=>{loadKilo();loadFreeLlm();loadOpenCode();loadModels(true)}
+    $('refresh-models').onclick=()=>{loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadModels(true)}
     function syncNav(){const views=['overview','keys','models','updates'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',keys:'API Key',models:'上游模型',updates:'软件更新'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0)}
     addEventListener('hashchange',syncNav);syncNav()
     function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新'}
     if(window.desktop){window.desktop.version().then(v=>$('version').textContent=`当前版本 ${v}`);window.desktop.onUpdate(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate()}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
-    loadKeys().catch(e=>notice(e.message,true));loadHealth();loadKilo();loadFreeLlm();loadOpenCode();loadModels()
+    loadKeys().catch(e=>notice(e.message,true));loadHealth();loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadModels()
   </script>
 </body>
 </html>

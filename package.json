@@ -1,6 +1,6 @@
 {
   "name": "local-model-gateway",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -42,6 +42,7 @@
           "ui.css",
           "config.json",
           "vendor-icons/**",
+          "kbot-adapter/**",
           "free-llm-router/**"
         ]
       }

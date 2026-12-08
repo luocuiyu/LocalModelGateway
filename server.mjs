@@ -18,6 +18,10 @@ import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { Readable } from 'node:stream'
+import { spawn } from 'node:child_process'
+import { readAccount as readKbotAccount } from './kbot-adapter/src/account.mjs'
+import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUsage } from './kbot-adapter/src/harness.mjs'
+import { findQuark } from './kbot-adapter/src/kernel.mjs'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -1279,6 +1283,11 @@ async function handleMessages (req, res) {
     proxyFreeLlm({ ...body, model: resolved }, res, '/v1/messages', true)
     return
   }
+  if (resolved.startsWith('kbot/')) {
+    const request = anthropicToChat(body, resolved)
+    await kbotCompletion({ model: resolved, messages: request.messages, stream: body.stream }, res, true, requested)
+    return
+  }
   if (resolved.startsWith('opencode/')) {
     const models = await openCodeCatalog()
     if (!models.some(model => model.id === resolved)) { anthropicError(res, 400, 'invalid_request_error', '该模型不在本机 OpenCode 免费目录中。'); return }
@@ -1430,6 +1439,10 @@ async function handleOpenAIChat (req, res) {
   try { body = JSON.parse(await readBody(req)) } catch { writeJson(res, 400, { error: { message: 'Invalid JSON', type: 'invalid_request_error' } }); return }
   const requested = String(body.model ?? '')
   const resolved = CONFIG.aliases?.[requested] ?? requested
+  if (resolved.startsWith('kbot/')) {
+    await kbotCompletion({ ...body, model: resolved }, res, false, requested)
+    return
+  }
   if (resolved.startsWith('free-llm/')) {
     if (resolved.length === 'free-llm/'.length) { writeJson(res, 400, { error: { message: 'model is required', type: 'invalid_request_error' } }); return }
     proxyFreeLlm({ ...body, model: resolved }, res, '/v1/chat/completions')
@@ -1475,7 +1488,69 @@ async function handleOpenAIChat (req, res) {
   } else writeJson(res, 200, { id, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: requested, choices: [{ index: 0, message: answer, finish_reason: finishReason }], usage })
 }
 
+async function kbotCatalog () {
+  const account = await readKbotAccount()
+  const models = await listKbotModels(account)
+  return models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').map(item => ({
+    id: `kbot/${item.model}`, raw_id: item.model, region: 'kbot',
+    display_name: item.name || item.model, context_window: item.contextWindow || null,
+    created_at: 0,
+  }))
+}
+
+function kbotMessages (messages) {
+  if (!Array.isArray(messages) || !messages.length) throw new OpenCodeInputError('夸克 KBot 需要文本消息。')
+  return messages.map(message => {
+    if (!['system', 'developer', 'user', 'assistant'].includes(message.role)) throw new OpenCodeInputError('夸克 KBot 暂不支持工具调用。')
+    if (Array.isArray(message.content) && message.content.some(part => typeof part !== 'string' && part?.type !== 'text')) throw new OpenCodeInputError('夸克 KBot 暂不支持图片或文件输入。')
+    return { role: message.role === 'developer' ? 'system' : message.role, content: textOf(message.content) }
+  })
+}
+
+async function kbotCompletion (body, res, anthropic = false, requested = body.model) {
+  const selected = (await kbotCatalog()).find(model => model.id === body.model)
+  if (!selected) throw new OpenCodeInputError('该模型不在夸克 KBot 目录中。')
+  const messages = kbotMessages(body.messages)
+  const account = await readKbotAccount()
+  const id = anthropic ? `msg_${randomBytes(12).toString('hex')}` : `chatcmpl-${randomBytes(12).toString('hex')}`
+  const streaming = body.stream === true
+  if (streaming) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
+    if (anthropic) {
+      res.write(`event: message_start\ndata: ${JSON.stringify({ type: 'message_start', message: { id, type: 'message', role: 'assistant', model: requested, content: [], usage: { input_tokens: 0, output_tokens: 0 } } })}\n\n`)
+      res.write('event: content_block_start\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n')
+    }
+  }
+  let reply = ''
+  try {
+    await kbotChat(account, { model: selected.raw_id, messages, signal: AbortSignal.timeout(120000), onDelta: delta => {
+      reply += delta
+      if (!streaming) return
+      if (anthropic) res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: delta } })}\n\n`)
+      else res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: requested, choices: [{ index: 0, delta: { content: delta }, finish_reason: null }] })}\n\n`)
+    } })
+    if (streaming) {
+      if (anthropic) res.end('event: content_block_stop\ndata: {"type":"content_block_stop","index":0}\n\nevent: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":0}}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n\n')
+      else res.end(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000), model: requested, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`)
+    } else if (anthropic) writeJson(res, 200, { id, type: 'message', role: 'assistant', model: requested, content: [{ type: 'text', text: reply }], stop_reason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 } })
+    else writeJson(res, 200, { id, object: 'chat.completion', created: Math.floor(Date.now() / 1000), model: requested, choices: [{ index: 0, message: { role: 'assistant', content: reply }, finish_reason: 'stop' }] })
+  } catch (error) {
+    if (!res.headersSent) throw error
+    if (anthropic) res.end(`event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'api_error', message: error.message } })}\n\n`)
+    else res.end(`data: ${JSON.stringify({ error: { message: error.message } })}\n\n`)
+  }
+}
+
 async function testUpstreamModel (modelId) {
+  if (modelId.startsWith('kbot/')) {
+    const selected = (await kbotCatalog()).find(model => model.id === modelId)
+    if (!selected) throw new Error('该模型不在夸克 KBot 目录中。')
+    const started = Date.now()
+    let reply = ''
+    await kbotChat(await readKbotAccount(), { model: selected.raw_id, messages: [{ role: 'user', content: '只回复 OK' }], onDelta: delta => { reply += delta }, signal: AbortSignal.timeout(60000) })
+    if (!reply.trim()) throw new Error('夸克 KBot 未返回有效内容。')
+    return { ok: true, model: modelId, region: 'kbot', latencyMs: Date.now() - started, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
+  }
   if (modelId.startsWith('opencode/')) {
     const selected = (await openCodeCatalog()).find(model => model.id === modelId)
     if (!selected) throw new Error('该模型不在本机 OpenCode 免费目录中。')
@@ -1604,7 +1679,7 @@ const server = http.createServer((req, res) => {
     }
     if (route === '/admin/models' && req.method === 'GET') {
       if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => [])]).then(([models, kilo, free, openCode]) => writeJson(res, 200, { data: [...models.cn, ...models.global, ...kilo, ...free, ...openCode] }))
+      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot]) => writeJson(res, 200, { data: [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot] }))
         .catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
@@ -1625,6 +1700,22 @@ const server = http.createServer((req, res) => {
     if (route === '/admin/opencode/status' && req.method === 'GET') {
       openCodeCatalog().then(models => writeJson(res, 200, { available: true, models: models.length, message: '已连接本机 OpenCode 服务。' }))
         .catch(error => writeJson(res, 200, { available: false, models: 0, message: error.message }))
+      return
+    }
+    if (route === '/admin/kbot/status' && req.method === 'GET') {
+      readKbotAccount().then(async account => {
+        const [models, usage] = await Promise.all([listKbotModels(account), readKbotUsage(account)])
+        writeJson(res, 200, { available: true, name: account.nickname, models: models.filter(item => item.model !== 'qwen3p8-27b-browser-agent').length, usage: { credits: usage.current_credits, total: usage.monthly_credits, fiveHours: usage.five_hours, week: usage.week } })
+      }).catch(error => writeJson(res, 200, { available: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }))
+      return
+    }
+    if (route === '/admin/kbot/connect' && req.method === 'POST') {
+      try {
+        const exe = findQuark()
+        const child = spawn(exe, ['https://kbot.quark.cn/work'], { detached: true, stdio: 'ignore', windowsHide: true })
+        child.unref()
+        writeJson(res, 200, { opened: true })
+      } catch (error) { writeJson(res, 200, { opened: false, message: error.message, downloadUrl: 'https://www.quark.cn/' }) }
       return
     }
     if (route === '/admin/workbuddy/import' && req.method === 'POST') {
@@ -1713,8 +1804,8 @@ const server = http.createServer((req, res) => {
     if (!validApiKey(req)) { sendApiKeyError(res); return }
   }
   if (route === '/v1/models' || route === '/models') {
-    Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => [])]).then(([models, kilo, free, openCode]) => {
-      const list = [...models.cn, ...models.global, ...kilo, ...free, ...openCode]
+    Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot]) => {
+      const list = [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot]
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({
