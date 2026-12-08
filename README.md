@@ -2,6 +2,12 @@
 
 本机运行的 Windows 模型 API 网关。CLI 使用本机 API Key 调用 Kilo 免费模型，也可接入 WorkBuddy。运行、模型目录和 API 服务都不需要 DSH。
 
+## 夸克 KBot
+
+总览页提供“连接夸克 KBot”按钮。已安装夸克的电脑会打开 KBot 登录页；在夸克浏览器里完成登录后点击“刷新目录”，即可使用 `kbot/` 开头的 7 个聊天模型。软件会显示当前账号的可用额度、5 小时及 7 天剩余额度。未安装夸克时，界面提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克；仅有普通浏览器 Cookie 不能完成调用。
+
+KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流式与非流式均可用。KBot 接入基于 [magpie-quark-kbot](https://github.com/Johorion/magpie-quark-kbot) 的 MIT 许可代码，许可文件位于 `kbot-adapter/LICENSE`。KBot 的接口和签名方式是非公开协议，可能随夸克更新变化。
+
 ## 启动
 
 安装版：从 [GitHub Releases](https://github.com/luocuiyu/LocalModelGateway/releases) 下载并运行安装包，之后从开始菜单打开。桌面窗口会启动本机 API 服务。点击窗口右上角的关闭按钮会隐藏到系统托盘，API 服务继续运行；双击托盘图标可重新打开，右键托盘图标选择“退出并停止服务”才会结束由桌面程序启动的服务。
