@@ -24,7 +24,7 @@ function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'tray.png')).resize({ width: 16, height: 16 })
   if (icon.isEmpty()) throw new Error('系统托盘图标无法加载。')
   tray = new Tray(icon)
-  tray.setToolTip('Local Model Gateway · 本机 API 运行中')
+  tray.setToolTip('PrivateServe · 本机 API 运行中')
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开主界面', click: showWindow },
     { type: 'separator' },
@@ -80,7 +80,7 @@ function createWindow() {
     window.hide()
     if (!hideNoticeShown) {
       hideNoticeShown = true
-      try { tray.displayBalloon({ title: 'Local Model Gateway', content: '本机 API 正在后台运行。双击托盘图标可重新打开。' }) } catch { /* notifications may be disabled */ }
+      try { tray.displayBalloon({ title: 'PrivateServe', content: '本机 API 正在后台运行。双击托盘图标可重新打开。' }) } catch { /* notifications may be disabled */ }
     }
   })
   window.webContents.setWindowOpenHandler(({ url: target }) => {

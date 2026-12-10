@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F4F2EC">
-  <title>Local Model Gateway · 本机模型控制台</title>
+  <title>PrivateServe · 本机模型控制台</title>
   <link rel="stylesheet" href="/ui.css">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDI0IDEwMjQiPjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzNDNTg5QSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFCMkVDRSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHg9Ijc0IiB5PSI3NCIgd2lkdGg9Ijg3NiIgaGVpZ2h0PSI4NzYiIHJ4PSIyMjAiIGZpbGw9InVybCgjZykiLz48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNGNkZBRkYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTUxMiAyOTRWNTA1IiBzdHJva2Utd2lkdGg9IjM0Ii8+PHBhdGggZD0iTTQzMiA4MTlWNTY5TDQ5MiA1MjlNNTkyIDgxOVY1NjlMNTMyIDUyOSIgc3Ryb2tlLXdpZHRoPSIzNCIvPjxjaXJjbGUgY3g9IjUxMiIgY3k9IjUyNiIgcj0iODIiIHN0cm9rZS13aWR0aD0iMzQiLz48L2c+PGNpcmNsZSBjeD0iNDMyIiBjeT0iODE5IiByPSIyNiIgZmlsbD0iI0Y2RkFGRiIvPjxjaXJjbGUgY3g9IjU5MiIgY3k9IjgxOSIgcj0iMjYiIGZpbGw9IiNGNkZBRkYiLz48L3N2Zz4=">
+  <link rel="icon" type="image/png" href="/brand-icon.png">
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要内容</a>
 <div class="shell">
   <header class="rail">
-    <a class="brand" href="#overview" aria-label="Local Model Gateway 总览">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024"><defs><linearGradient id="brandPanel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3C589A"/><stop offset="1" stop-color="#1B2ECE"/></linearGradient></defs><rect x="74" y="74" width="876" height="876" rx="220" fill="url(#brandPanel)"/><g fill="none" stroke="#F6FAFF" stroke-linecap="round" stroke-linejoin="round"><path d="M512 294V505" stroke-width="34"/><path d="M432 819V569L492 529M592 819V569L532 529" stroke-width="34"/><circle cx="512" cy="526" r="82" stroke-width="34"/></g><circle cx="432" cy="819" r="26" fill="#F6FAFF"/><circle cx="592" cy="819" r="26" fill="#F6FAFF"/></svg></span>
-      <span class="brand-copy"><strong>Local Model</strong><span>Gateway</span></span>
+    <a class="brand" href="#overview" aria-label="PrivateServe 总览">
+      <span class="brand-mark" aria-hidden="true"><img src="/brand-icon.png" alt=""></span>
+      <span class="brand-copy"><strong>PrivateServe</strong><span>本机模型服务</span></span>
     </a>
     <nav class="nav" aria-label="页面导航">
       <a href="#overview" class="active"><span class="nav-idx">01</span><span class="nav-label">总览</span></a>
@@ -115,7 +115,7 @@
 
     <section class="view" id="updates" aria-labelledby="updates-title" hidden>
       <div class="page-head"><div class="page-head-text"><p class="overline">Application</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
-      <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">Local Model Gateway</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
+      <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
     </section>
 
     <section class="view guide-view" id="guide" aria-labelledby="guide-title" hidden>
@@ -456,7 +456,7 @@
     addEventListener('hashchange',syncNav);syncNav()
     let updatePromptTimer
     function hideUpdatePrompt(){clearTimeout(updatePromptTimer);$('update-prompt').hidden=true}
-    function showUpdatePrompt(version){$('update-prompt-version').textContent=`Local Model Gateway ${version}`;$('update-prompt').hidden=false;clearTimeout(updatePromptTimer);updatePromptTimer=setTimeout(hideUpdatePrompt,12000)}
+    function showUpdatePrompt(version){$('update-prompt-version').textContent=`PrivateServe ${version}`;$('update-prompt').hidden=false;clearTimeout(updatePromptTimer);updatePromptTimer=setTimeout(hideUpdatePrompt,5000)}
     $('dismiss-update').onclick=hideUpdatePrompt
     $('later-update').onclick=hideUpdatePrompt
     function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新';if(value.status==='available')showUpdatePrompt(value.version);else if(value.status!=='checking')hideUpdatePrompt()}

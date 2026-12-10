@@ -1,6 +1,6 @@
 {
-  "name": "local-model-gateway",
-  "version": "0.6.8",
+  "name": "private-serve",
+  "version": "0.6.9",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -17,11 +17,11 @@
   },
   "build": {
     "appId": "local.luocuiyu.modelgateway",
-    "productName": "Local Model Gateway",
+    "productName": "PrivateServe",
     "directories": {
       "output": "release"
     },
-    "artifactName": "LocalModelGateway-${version}-Setup.${ext}",
+    "artifactName": "PrivateServe-${version}-Setup.${ext}",
     "files": [
       "main.cjs",
       "preload.cjs",
@@ -44,6 +44,7 @@
           "external-upstreams.mjs",
           "index.html",
           "ui.css",
+          "brand-icon.png",
           "config.json",
           "vendor-icons/**",
           "kbot-adapter/**",
@@ -69,7 +70,7 @@
       {
         "provider": "github",
         "owner": "luocuiyu",
-        "repo": "LocalModelGateway"
+        "repo": "PrivateServe"
       }
     ]
   }

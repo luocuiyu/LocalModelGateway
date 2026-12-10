@@ -56,6 +56,7 @@ code, pre { font-family: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 4px 28px; }
 .brand-mark { display: grid; width: 34px; height: 34px; flex-shrink: 0; place-items: center; overflow: hidden; border-radius: var(--radius-2); }
 .brand-mark svg { width: 100%; height: 100%; }
+.brand-mark img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .brand-copy { display: flex; flex-direction: column; line-height: 1.12; }
 .brand-copy strong { font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
 .brand-copy span { color: var(--ink-3); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }

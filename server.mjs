@@ -42,6 +42,7 @@ const SOURCE_POOL_PATH = path.join(DATA_DIR, 'source-pool.json')
 const EXTERNAL_UPSTREAMS_PATH = path.join(DATA_DIR, 'external-upstreams.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
+const BRAND_ICON_PATH = path.join(HERE, 'brand-icon.png')
 
 const DEFAULTS = {
   host: '127.0.0.1',
@@ -160,7 +161,7 @@ function validApiKey (req) {
 
 function sendApiKeyError (res) {
   writeJson(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'A valid local gateway API key is required.' } }, {
-    'WWW-Authenticate': 'Bearer realm="Local Model Gateway"',
+    'WWW-Authenticate': 'Bearer realm="PrivateServe"',
   })
 }
 
@@ -176,7 +177,7 @@ if (process.env.LOCAL_MODEL_GATEWAY_PORT) {
 }
 
 const KILO_BASE = 'https://ai-gateway.kilo.ai/api/v1'
-const KILO_HEADERS = { 'http-referer': 'https://kilo.ai/', 'x-title': 'Local Model Gateway' }
+const KILO_HEADERS = { 'http-referer': 'https://kilo.ai/', 'x-title': 'PrivateServe' }
 const FREE_LLM_HOME = path.join(DATA_DIR, 'free-llm')
 let freeLlm = { port: 0, key: '', error: '正在启动 Free-LLM Router。' }
 
@@ -1275,7 +1276,7 @@ async function openCodeGenerate (modelId, messages) {
   if (!models.some(model => model.raw_id === modelId)) throw new Error('该模型不在本机 OpenCode 免费目录中。')
   const prompt = openCodePrompt(messages)
   const session = await (await openCodeRequest('/session', {
-    method: 'POST', body: JSON.stringify({ title: 'Local Model Gateway request' }),
+    method: 'POST', body: JSON.stringify({ title: 'PrivateServe request' }),
   })).json()
   if (typeof session.id !== 'string') throw new Error('OpenCode 未创建会话。')
   try {
@@ -1926,6 +1927,14 @@ const server = http.createServer((req, res) => {
     } catch { writeJson(res, 500, { error: 'Management styles are missing.' }) }
     return
   }
+  if (route === '/brand-icon.png' && req.method === 'GET') {
+    try {
+      const icon = fs.readFileSync(BRAND_ICON_PATH)
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': icon.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+      res.end(icon)
+    } catch { writeJson(res, 404, { error: 'Brand icon not found.' }) }
+    return
+  }
   const vendorIconMatch = /^\/vendor-icons\/([a-z0-9-]+\.(?:svg|png))$/.exec(route)
   if (vendorIconMatch && req.method === 'GET') {
     try {
@@ -2292,7 +2301,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(CONFIG.port, CONFIG.host, () => {
   const creds = credentials()
-  log(`Local Model Gateway listening on http://${CONFIG.host}:${CONFIG.port}`)
+  log(`PrivateServe listening on http://${CONFIG.host}:${CONFIG.port}`)
   startFreeLlm().catch(error => { freeLlm.error = error.message; log(`Free-LLM Router failed: ${error.message}`) })
   log(`accounts: cn=${creds.cn.length} global=${creds.global.length}; default region: ${CONFIG.defaultRegion}`)
   if (creds.cn.length === 0 && creds.global.length === 0) log('WARNING: no WorkBuddy sign-in found in the vault')

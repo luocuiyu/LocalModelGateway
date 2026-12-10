@@ -1,4 +1,4 @@
-# Local Model Gateway
+# PrivateServe
 
 0.6.7 起桌面控制台采用顶部导航：总览展示本机入口与运行摘要；“来源与账号”管理 WorkBuddy、多来源状态和扩展上游；“模型池”管理自定义分组；“模型目录”按来源和厂商以卡片展示模型、倍率、上下文与测试结果。现有本机 API 路径、模型 ID 和配置文件保持兼容。
 
@@ -14,7 +14,7 @@ KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流
 
 ## 启动
 
-安装版：从 [GitHub Releases](https://github.com/luocuiyu/LocalModelGateway/releases) 下载并运行安装包，之后从开始菜单打开。桌面窗口会启动本机 API 服务。点击窗口右上角的关闭按钮会隐藏到系统托盘，API 服务继续运行；双击托盘图标可重新打开，右键托盘图标选择“退出并停止服务”才会结束由桌面程序启动的服务。
+安装版：从 [GitHub Releases](https://github.com/luocuiyu/PrivateServe/releases) 下载并运行安装包，之后从开始菜单打开。桌面窗口会启动本机 API 服务。点击窗口右上角的关闭按钮会隐藏到系统托盘，API 服务继续运行；双击托盘图标可重新打开，右键托盘图标选择“退出并停止服务”才会结束由桌面程序启动的服务。
 
 源码运行：需要 Node.js 20 或更新版本，执行 `npm install` 和 `npm start`。双击 `start.cmd` 可单独启动网页版后台。
 
@@ -105,7 +105,9 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 
 ## 更新
 
-桌面程序启动后会自动检查更新；发现新版本时在右上角显示提示，可立即下载、点“×”或“稍后”关闭，也会在 12 秒后自动收起。“软件更新”区域仍可手动检查、下载并重启安装更新。更新配置指向 GitHub 仓库 `luocuiyu/LocalModelGateway`；该仓库和带安装包的 Release 发布后，更新功能才能取得新版本。构建安装包使用 `npm run dist`。
+桌面程序启动后会自动检查更新；发现新版本时在右上角显示提示，可立即下载、点“×”或“稍后”关闭，也会在 5 秒后自动收起。“软件更新”区域仍可手动检查、下载并重启安装更新。更新配置指向 GitHub 仓库 `luocuiyu/PrivateServe`；该仓库和带安装包的 Release 发布后，更新功能才能取得新版本。旧版软件仍使用旧仓库地址，GitHub 仓库更名的重定向将它指向新仓库。构建安装包使用 `npm run dist`。
+
+应用 ID 与 `%USERPROFILE%\.local-model-gateway\` 数据目录沿用旧版，以便升级后继续使用已有的本机 Key、账号和模型池配置。
 
 ## 当前边界
 
