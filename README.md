@@ -65,7 +65,7 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 ## 多来源模型池
 
-借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在总览页提供独立的多来源模型池。可以从已经接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 模型中选择最多 12 个，调整先后顺序，并选择“按顺序优先”或“轮换起点”。配置后，CLI 使用 `pool/auto` 模型 ID 和原有本机 API Key；某一上游在返回响应前报错时，软件会尝试下一来源。上次使用的上游和尝试次数显示在总览页。流式响应开始后不能中途换源。
+借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在总览页提供独立的多来源模型池。原有已选模型保留在“默认组”，最多 12 个；可另建最多 8 个自定义分组，每组最多 12 个模型。已接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 和扩展上游模型都可加入。自定义组内每次请求轮换起始模型，失败时尝试组内下一个；可用 `pool/<分组 ID>` 单独调用。`pool/auto` 覆盖默认组及所有自定义组，可选“默认组优先”或“分组轮换”，并在组内轮询、失败时继续尝试其他模型。模型目录会在各分组下显示其成员。CLI 沿用本机 API Key；流式响应开始后不能中途换源。
 
 此功能由本软件独立实现，不安装或运行 DSH 插件。XD Pool 仓库中的 77 家供应商目录并不表示这些模型都能免费调用；其中多数需要各自的 Key，有些还需要付费。当前模型池只使用本软件实际接入、且由用户加入的模型。配置保存在 `%USERPROFILE%\.local-model-gateway\source-pool.json`。
 

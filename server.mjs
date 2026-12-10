@@ -24,7 +24,7 @@ import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUs
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
 import { createWorkbuddyPool } from './workbuddy-pool.mjs'
-import { createSourcePoolRouter, normalizePoolModels } from './source-pool.mjs'
+import { createSourcePoolRouter, normalizePoolModels, normalizePoolGroups } from './source-pool.mjs'
 import { UPSTREAM_PRESETS, validateUpstream, normalizeUpstreamModels, externalModelId, resolveExternalModel, discoverUpstreamModels, sendUpstreamChat } from './external-upstreams.mjs'
 
 // ---------------------------------------------------------------------------
@@ -115,7 +115,7 @@ function writePoolSettings (settings) {
 function readSourcePool () {
   let saved = {}
   try { saved = JSON.parse(fs.readFileSync(SOURCE_POOL_PATH, 'utf8')) } catch { /* optional */ }
-  return { models: Array.isArray(saved.models) ? saved.models : [], strategy: saved.strategy === 'round-robin' ? 'round-robin' : 'priority' }
+  return { models: Array.isArray(saved.models) ? saved.models : [], groups: Array.isArray(saved.groups) ? saved.groups : [], strategy: saved.strategy === 'round-robin' ? 'round-robin' : 'priority' }
 }
 
 function writeSourcePool (settings) {
@@ -1076,8 +1076,14 @@ let kiloCatalogCache = { at: 0, models: [] }
 let amdCatalogCache = { at: 0, models: [] }
 function sourcePoolCatalog () {
   const settings = readSourcePool()
-  if (!settings.models.length) return []
-  return [{ id: 'pool/auto', raw_id: 'auto', region: 'pool', display_name: `多来源模型池 · ${settings.models.length} 个上游`, created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null }]
+  const groups = normalizePoolGroups(settings.groups)
+  const members = [...settings.models, ...groups.flatMap(group => group.models)]
+  if (!members.length) return []
+  const common = { region: 'pool', created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null }
+  return [
+    { ...common, id: 'pool/auto', raw_id: 'auto', vendor: '自动路由', display_name: `全部分组 · ${new Set(members).size} 个上游模型` },
+    ...groups.filter(group => group.models.length).map(group => ({ ...common, id: `pool/${group.id}`, raw_id: group.id, vendor: group.name, display_name: `${group.name}组 · ${group.models.length} 个模型` })),
+  ]
 }
 
 function externalUpstreamCatalog () {
@@ -1100,13 +1106,13 @@ const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => fetc
 }))
 
 async function proxySourcePool (req, body, res, anthropic = false) {
-  if (body.model !== 'pool/auto') { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '未知的模型池 ID。' } }); return }
+  if (!/^pool\/[a-z][a-z0-9-]*$/.test(body.model)) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '未知的模型池 ID。' } }); return }
   const settings = readSourcePool()
-  if (!settings.models.length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在总览页配置多来源模型池。' } }); return }
+  if (![...settings.models, ...settings.groups.flatMap(group => group.models || [])].length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在总览页配置多来源模型池。' } }); return }
   const controller = new AbortController()
   res.on('close', () => { if (!res.writableEnded) controller.abort() })
   try {
-    const { response, model } = await sourcePoolRouter(settings.models, settings.strategy, { body, key: apiKeyFromRequest(req), anthropic }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
+    const { response, model } = await sourcePoolRouter.groups(settings, body.model.slice(5), { body, key: apiKeyFromRequest(req), anthropic }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
     res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Local-Model-Gateway-Upstream': model })
     if (response.body) Readable.fromWeb(response.body).pipe(res)
     else res.end()
@@ -1786,11 +1792,14 @@ async function testUpstreamModel (modelId) {
     if (!reply) throw new Error('上游未返回有效内容。')
     return { ok: true, model: modelId, region: 'external', latencyMs: Date.now() - started, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
   }
-  if (modelId === 'pool/auto') {
+  if (modelId.startsWith('pool/')) {
     const settings = readSourcePool()
-    if (!settings.models.length) throw new Error('模型池尚未配置上游。')
+    const groupId = modelId.slice(5)
+    const groups = normalizePoolGroups(settings.groups)
+    const selected = groupId === 'auto' ? [...settings.models, ...groups.flatMap(group => group.models)] : groups.find(group => group.id === groupId)?.models
+    if (!selected?.length) throw new Error('模型池分组尚未配置上游。')
     const failures = []
-    for (const target of settings.models) {
+    for (const target of [...new Set(selected)]) {
       try { return { ...await testUpstreamModel(target), model: modelId, upstream: target } }
       catch (error) { failures.push(`${target}: ${error.message}`) }
     }
@@ -2060,8 +2069,9 @@ const server = http.createServer((req, res) => {
         const input = JSON.parse(raw || '{}')
         if (!Array.isArray(input.models) || input.models.length > 12 || !['priority', 'round-robin'].includes(input.strategy)) { writeJson(res, 400, { error: '请选择有效的模型和路由方式。' }); return }
         const models = input.models.length ? normalizePoolModels(input.models) : []
-        writeSourcePool({ models, strategy: input.strategy })
-        writeJson(res, 200, { ok: true, models, strategy: input.strategy })
+        const groups = input.groups === undefined ? readSourcePool().groups : normalizePoolGroups(input.groups)
+        writeSourcePool({ models, groups, strategy: input.strategy })
+        writeJson(res, 200, { ok: true, models, groups, strategy: input.strategy })
       }).catch(error => writeJson(res, 400, { error: error.message }))
       return
     }

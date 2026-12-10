@@ -63,6 +63,19 @@ test('configured upstream appears in catalog and answers direct and pooled reque
     const anthropic = await call('/v1/messages', 'POST', { model: 'ext/mock/test/model', messages: [{ role: 'user', content: 'Hi' }], max_tokens: 16, stream: false }, key)
     assert.equal(anthropic.status, 200)
     assert.equal((await anthropic.json()).content[0].text, 'OK')
+    assert.equal((await call('/admin/external-upstreams/mock/models', 'POST', { models: ['test/model', 'test/other'] })).status, 200)
+    const grouped = await call('/admin/source-pool', 'POST', { models: ['ext/mock/test/model'], groups: [{ id: 'coding', name: '编程', models: ['ext/mock/test/model', 'ext/mock/test/other'] }], strategy: 'round-robin' })
+    assert.equal(grouped.status, 200)
+    assert.equal((await (await call('/admin/source-pool')).json()).groups[0].name, '编程')
+    assert.ok((await (await call('/admin/models')).json()).data.some(model => model.id === 'pool/coding' && model.vendor === '编程'))
+    const selected = []
+    for (let i = 0; i < 2; i++) {
+      const result = await call('/v1/chat/completions', 'POST', { model: 'pool/coding', messages: [{ role: 'user', content: 'Hi' }], stream: false }, key)
+      assert.equal(result.status, 200)
+      selected.push(result.headers.get('x-local-model-gateway-upstream'))
+      assert.equal((await result.json()).choices[0].message.content, 'OK')
+    }
+    assert.deepEqual(selected, ['ext/mock/test/model', 'ext/mock/test/other'])
   } finally {
     child.kill()
     if (child.exitCode === null) await new Promise(resolve => child.once('exit', resolve))
