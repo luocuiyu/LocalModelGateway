@@ -570,3 +570,12 @@ select { padding-right: 32px; }
 .guide-more p { margin-bottom: 12px; }
 @media (max-width: 860px) { .guide-steps, .guide-more { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .guide-step { grid-template-columns: 1fr; gap: 10px; padding: 22px; } .guide-addresses > div { grid-template-columns: 1fr; } }
+
+/* Startup update notice */
+.update-prompt { position: fixed; z-index: 65; top: 88px; right: 22px; width: min(350px, calc(100vw - 32px)); padding: 22px; border: 1px solid var(--rule-strong); border-radius: 16px; background: var(--panel); box-shadow: 0 16px 48px rgba(20, 36, 34, .2); }
+.update-prompt-label { display: block; margin-bottom: 6px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+.update-prompt strong { display: block; padding-right: 24px; font-size: 16px; }
+.update-prompt p { margin: 9px 0 18px; color: var(--ink-2); font-size: 12px; }
+.update-prompt-actions { display: flex; gap: 8px; }
+.update-prompt-close { position: absolute; top: 12px; right: 12px; display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 7px; background: transparent; color: var(--ink-3); font-size: 22px; line-height: 1; }
+.update-prompt-close:hover { background: var(--paper); color: var(--ink); }

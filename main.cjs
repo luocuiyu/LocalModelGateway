@@ -71,6 +71,9 @@ async function startServer() {
 function createWindow() {
   window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#F4F2EC', icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
   window.loadURL(url)
+  window.webContents.once('did-finish-load', () => {
+    if (app.isPackaged) setTimeout(() => { checkForUpdates() }, 2000)
+  })
   window.on('close', event => {
     if (isQuitting || !tray) return
     event.preventDefault()
@@ -86,10 +89,20 @@ function createWindow() {
   })
 }
 
-let updateState = { status: 'checking' }
+let updateState = { status: 'idle' }
+let checkPromise
 function emitUpdate(state) {
   updateState = state
   window?.webContents.send('update-status', state)
+}
+function checkForUpdates() {
+  if (!app.isPackaged) return Promise.resolve({ status: 'development' })
+  if (checkPromise) return checkPromise
+  checkPromise = autoUpdater.checkForUpdates()
+    .then(() => updateState)
+    .catch(error => { emitUpdate({ status: 'error', message: error.message }); return updateState })
+    .finally(() => { checkPromise = undefined })
+  return checkPromise
 }
 autoUpdater.autoDownload = false
 autoUpdater.on('checking-for-update', () => emitUpdate({ status: 'checking' }))
@@ -99,11 +112,8 @@ autoUpdater.on('download-progress', progress => emitUpdate({ status: 'downloadin
 autoUpdater.on('update-downloaded', info => emitUpdate({ status: 'downloaded', version: info.version }))
 autoUpdater.on('error', error => emitUpdate({ status: 'error', message: error.message }))
 
-ipcMain.handle('update:check', async () => {
-  if (!app.isPackaged) return { status: 'development' }
-  try { await autoUpdater.checkForUpdates(); return updateState }
-  catch (error) { return { status: 'error', message: error.message } }
-})
+ipcMain.handle('update:check', checkForUpdates)
+ipcMain.handle('update:state', () => updateState)
 ipcMain.handle('update:download', async () => { try { await autoUpdater.downloadUpdate(); return updateState } catch (error) { return { status: 'error', message: error.message } } })
 ipcMain.handle('update:install', () => { autoUpdater.quitAndInstall() })
 ipcMain.handle('app:version', () => app.getVersion())

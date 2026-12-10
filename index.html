@@ -135,6 +135,13 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<aside class="update-prompt" id="update-prompt" role="status" aria-live="polite" aria-label="软件更新提示" hidden>
+  <button class="update-prompt-close" id="dismiss-update" type="button" aria-label="关闭更新提示">×</button>
+  <span class="update-prompt-label">发现新版本</span>
+  <strong id="update-prompt-version"></strong>
+  <p>新版本已准备好下载。现在更新吗？</p>
+  <div class="update-prompt-actions"><button class="button primary" id="start-update" type="button">立即更新</button><button class="button" id="later-update" type="button">稍后</button></div>
+</aside>
 <dialog id="key-dialog" class="key-dialog" aria-labelledby="key-dialog-title"><div class="dialog-head"><span class="dialog-icon" aria-hidden="true">⌁</span><h2 id="key-dialog-title">保存你的 API Key</h2></div><p class="hint">完整 Key 只显示这一次。复制并保存后再关闭窗口。</p><input id="key-secret" aria-label="新 API Key" readonly><div id="copy-status" class="copy-status" aria-live="polite"></div><div class="dialog-actions"><button class="button primary" id="copy-key" type="button">复制 Key</button><button class="button" id="close-key-dialog" type="button">我已保存，关闭</button></div></dialog>
   <script>
     const base = location.origin
@@ -447,8 +454,13 @@
     $('refresh-models').onclick=()=>{loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadExternal();loadWorkbuddyPool();loadSourcePool();loadWorkbuddyCredits(true);loadModels(true)}
     function syncNav(){const views=['overview','sources','pool','models','keys','updates','guide'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型目录',keys:'API Key',updates:'更新',guide:'操作指引'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0)}
     addEventListener('hashchange',syncNav);syncNav()
-    function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新'}
-    if(window.desktop){window.desktop.version().then(v=>$('version').textContent=`当前版本 ${v}`);window.desktop.onUpdate(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate()}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
+    let updatePromptTimer
+    function hideUpdatePrompt(){clearTimeout(updatePromptTimer);$('update-prompt').hidden=true}
+    function showUpdatePrompt(version){$('update-prompt-version').textContent=`Local Model Gateway ${version}`;$('update-prompt').hidden=false;clearTimeout(updatePromptTimer);updatePromptTimer=setTimeout(hideUpdatePrompt,12000)}
+    $('dismiss-update').onclick=hideUpdatePrompt
+    $('later-update').onclick=hideUpdatePrompt
+    function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新';if(value.status==='available')showUpdatePrompt(value.version);else if(value.status!=='checking')hideUpdatePrompt()}
+    if(window.desktop){window.desktop.version().then(v=>$('version').textContent=`当前版本 ${v}`);window.desktop.onUpdate(updateState);window.desktop.currentUpdate().then(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate();$('start-update').onclick=async()=>{hideUpdatePrompt();location.hash='#updates';$('start-update').disabled=true;try{updateState(await window.desktop.downloadUpdate())}finally{$('start-update').disabled=false}}}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
     loadKeys().catch(e=>notice(e.message,true));loadHealth();loadWorkbuddyPool();loadSourcePool();loadExternal().then(()=>$('external-preset').onchange());setInterval(()=>{if(!document.hidden){loadWorkbuddyPool();loadSourcePool()}},15000);loadWorkbuddyCredits();loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadModels()
   </script>
 </body>

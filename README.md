@@ -105,7 +105,7 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 
 ## 更新
 
-桌面窗口的“软件更新”区域可检查、下载并重启安装更新。更新配置指向 GitHub 仓库 `luocuiyu/LocalModelGateway`；该仓库和带安装包的 Release 发布后，更新功能才能取得新版本。构建安装包使用 `npm run dist`。
+桌面程序启动后会自动检查更新；发现新版本时在右上角显示提示，可立即下载、点“×”或“稍后”关闭，也会在 12 秒后自动收起。“软件更新”区域仍可手动检查、下载并重启安装更新。更新配置指向 GitHub 仓库 `luocuiyu/LocalModelGateway`；该仓库和带安装包的 Release 发布后，更新功能才能取得新版本。构建安装包使用 `npm run dist`。
 
 ## 当前边界
 
