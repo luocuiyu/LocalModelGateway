@@ -1,6 +1,6 @@
 # PrivateServe
 
-0.6.7 起桌面控制台采用顶部导航：总览展示本机入口与运行摘要；“来源与账号”管理 WorkBuddy、多来源状态和扩展上游；“模型池”管理自定义分组；“模型目录”按来源和厂商以卡片展示模型、倍率、上下文与测试结果。现有本机 API 路径、模型 ID 和配置文件保持兼容。
+0.7.0 起桌面控制台采用中文侧边导航与独立页面：总览展示运行摘要和快捷入口；“来源与账号”管理 WorkBuddy、多来源状态和扩展上游；“模型池”管理自定义分组；“模型目录”按来源和厂商以卡片展示模型、倍率、上下文与测试结果；“API 密钥”“操作指引”和“软件更新”各有专页。应用使用用户提供的图标与樱粉、深紫主题。现有本机 API 路径、模型 ID 和配置文件保持兼容。
 
 “来源与账号”页可在连接概况、WorkBuddy 账号和扩展上游三个面板间切换；“模型目录”筛选后每页显示 6 个模型，可用上一页、下一页浏览，一键测试全部仍覆盖完整目录。
 
@@ -8,7 +8,7 @@
 
 ## 夸克 KBot
 
-总览页提供“连接夸克 KBot”按钮。已安装夸克的电脑会打开 KBot 登录页；在夸克浏览器里完成登录后点击“刷新目录”，即可使用 `kbot/` 开头的 7 个聊天模型。软件会显示当前账号的可用额度、5 小时及 7 天剩余额度。未安装夸克时，界面提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克；仅有普通浏览器 Cookie 不能完成调用。
+“来源与账号”的“连接概况”提供“连接夸克 KBot”按钮。已安装夸克的电脑会打开 KBot 登录页；在夸克浏览器里完成登录后点击“刷新目录”，即可使用 `kbot/` 开头的 7 个聊天模型。软件会显示当前账号的可用额度、5 小时及 7 天剩余额度。未安装夸克时，界面提供官方下载入口。KBot 的登录与请求签名依赖夸克浏览器内核，因此需要安装夸克；仅有普通浏览器 Cookie 不能完成调用。
 
 KBot 支持 OpenAI Chat Completions 和 Anthropic Messages 的文本对话，流式与非流式均可用。KBot 接入基于 [magpie-quark-kbot](https://github.com/Johorion/magpie-quark-kbot) 的 MIT 许可代码，许可文件位于 `kbot-adapter/LICENSE`。KBot 的接口和签名方式是非公开协议，可能随夸克更新变化。
 
@@ -53,7 +53,7 @@ Kilo 免费模型无需上游 Key，但需要联网。上游公开目录标注�
 
 借鉴 [dsh-amd-free-model](https://github.com/jiuge613/dsh-amd-free-model) 的公开免费模型识别方法，网关直接连接 AMD Radeon Token Factory，不运行 DSH 插件。模型 ID 以 `amd/` 开头。目录从 AMD 的 `public_free` 分区实时读取，并逐个核对模型详情的免费分区、免费端点和共享 API 属性；付费专用实例不进入模型列表。AMD 目录可在未配置 Key 时浏览。
 
-使用前在总览页打开“获取免费 Key”，登录 AMD 账号生成 Key，再粘贴到软件中保存。软件会先调用 AMD 模型接口验证 Key，成功后将其保存在 `%USERPROFILE%\.local-model-gateway\amd-api-key.json`，不会向本机 CLI 显示。CLI 继续使用软件生成的本机 API Key，可通过 OpenAI Chat Completions 或 Anthropic Messages 请求 AMD 模型；流式响应直接转发。模型测试会发送一条短请求。AMD 公开目录中的积分数值是相对用量，并非本软件展示的积分倍率，因此倍率列显示“未提供”。
+使用前在“来源与账号”的“连接概况”打开“获取免费 Key”，登录 AMD 账号生成 Key，再粘贴到软件中保存。软件会先调用 AMD 模型接口验证 Key，成功后将其保存在 `%USERPROFILE%\.local-model-gateway\amd-api-key.json`，不会向本机 CLI 显示。CLI 继续使用软件生成的本机 API Key，可通过 OpenAI Chat Completions 或 Anthropic Messages 请求 AMD 模型；流式响应直接转发。模型测试会发送一条短请求。AMD 公开目录中的积分数值是相对用量，并非本软件展示的积分倍率，因此倍率列显示“未提供”。
 
 ## 本机 OpenCode 免费模型
 
@@ -69,25 +69,25 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 ## 多来源模型池
 
-借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在总览页提供独立的多来源模型池。原有已选模型保留在“默认组”，最多 12 个；可另建最多 8 个自定义分组，每组最多 12 个模型。已接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 和扩展上游模型都可加入。自定义组内每次请求轮换起始模型，失败时尝试组内下一个；可用 `pool/<分组 ID>` 单独调用。`pool/auto` 覆盖默认组及所有自定义组，可选“默认组优先”或“分组轮换”，并在组内轮询、失败时继续尝试其他模型。模型目录会在各分组下显示其成员。CLI 沿用本机 API Key；流式响应开始后不能中途换源。
+借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在“模型池”页提供独立的多来源模型池。原有已选模型保留在“默认组”，最多 12 个；可另建最多 8 个自定义分组，每组最多 12 个模型。已接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 和扩展上游模型都可加入。自定义组内每次请求轮换起始模型，失败时尝试组内下一个；可用 `pool/<分组 ID>` 单独调用。`pool/auto` 覆盖默认组及所有自定义组，可选“默认组优先”或“分组轮换”，并在组内轮询、失败时继续尝试其他模型。模型目录会在各分组下显示其成员。CLI 沿用本机 API Key；流式响应开始后不能中途换源。
 
 此功能由本软件独立实现，不安装或运行 DSH 插件。XD Pool 仓库中的 77 家供应商目录并不表示这些模型都能免费调用；其中多数需要各自的 Key，有些还需要付费。当前模型池只使用本软件实际接入、且由用户加入的模型。配置保存在 `%USERPROFILE%\.local-model-gateway\source-pool.json`。
 
 ### 扩展上游来源
 
-在总览页的“添加上游来源”中可选择 OpenRouter、Groq、Cerebras、Mistral、DeepSeek、Together AI、Fireworks AI、Hugging Face、Ollama、LM Studio、llama.cpp 模板，或填写自定义 OpenAI 兼容接口。输入来源的 API Key 后，点击“保存并获取模型”，软件会请求该来源的 `GET /models`，把实际返回的模型列入“上游模型”的“扩展上游”分类。如果来源没有模型目录，可手动填写其模型 ID。模型使用 `ext/<来源 ID>/<上游模型 ID>`，例如 `ext/openrouter/某模型 ID`；可直接通过本机 API Key 调用，也可加入 `pool/auto`。模型测试会发送短请求以验证实际调用。部分来源需要账号、额度或付费，添加来源本身不代表其模型已经可用。
+在“来源与账号”的“扩展上游”中可选择 OpenRouter、Groq、Cerebras、Mistral、DeepSeek、Together AI、Fireworks AI、Hugging Face、Ollama、LM Studio、llama.cpp 模板，或填写自定义 OpenAI 兼容接口。输入来源的 API Key 后，点击“保存并获取模型”，软件会请求该来源的 `GET /models`，把实际返回的模型列入“模型目录”的“扩展上游”分类。如果来源没有模型目录，可手动填写其模型 ID。模型使用 `ext/<来源 ID>/<上游模型 ID>`，例如 `ext/openrouter/某模型 ID`；可直接通过本机 API Key 调用，也可加入 `pool/auto`。模型测试会发送短请求以验证实际调用。部分来源需要账号、额度或付费，添加来源本身不代表其模型已经可用。
 
 上游 Key 保存在 `%USERPROFILE%\.local-model-gateway\external-upstreams.json`，管理接口只返回是否已配置 Key，不回传明文。此功能参考 [XD Pool](https://github.com/XDTrees/dsh-xdpool) 的聚合来源思路，独立于 DSH 运行；当前支持 OpenAI 兼容上游，不包含 XD Pool 的全部登录渠道或供应商注册表。
 
 ## WorkBuddy 凭据
 
-WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
+WorkBuddy 是可选来源。在“来源与账号”的“WorkBuddy 账号”页选择国内版或国际版，点击“添加账号”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
 
-总览页的 WorkBuddy 账号池显示国内版和国际版的账号列表、最近请求状态及故障切换次数。可开启“启用多账号”和“自动轮换”，并通过区域选择和“添加账号”继续登录；也可给账号命名或移除。关闭自动轮换后，用“指定”选择该区域的默认账号。关闭多账号时，已保存的其他账号不会删除，默认模型只走指定账号。
+“WorkBuddy 账号”页的账号池显示国内版和国际版的账号列表、最近请求状态及故障切换次数。可开启“启用多账号”和“自动轮换”，并通过区域选择和“添加账号”继续登录；也可给账号命名或移除。关闭自动轮换后，用“指定”选择该区域的默认账号。关闭多账号时，已保存的其他账号不会删除，默认模型只走指定账号。
 
 同一区域启用自动轮换时，请求按账号轮换；遇到 401、402、403、429 或连接失败，会在尚未向 CLI 返回内容前尝试下一个账号。模型目录也会在当前账号读取失败时尝试其他账号。已经开始返回流式内容的请求不会中途切换账号。WorkBuddy 模型名称以 `【自动轮换池】` 或 `【账号名称】` 开头；多账号模式下还列出每个账号的专属模型 ID（例如 `cn/<账号 ID>/<模型 ID>`），选择这种 ID 会固定使用该账号，不受自动轮换开关影响。旧的 `cn/<模型 ID>` 和 `global/<模型 ID>` 继续可用。
 
-总览页同时显示国内版与国际版指定账号的剩余积分、总额和套餐明细；多账号积分不会相加。刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
+“WorkBuddy 账号”页同时显示国内版与国际版指定账号的剩余积分、总额和套餐明细；多账号积分不会相加。刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
 
 仍可手动导入包含 `auth.accessToken` 和 `auth.refreshToken` 明文字符串的旧版凭据 JSON。凭据保存在 `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`。桌面端新版 `.info` 文件含 `$wbEncrypted` 加密对象，不能直接导入。未登录时，其他模型来源及本机 API Key 功能照常工作。
 

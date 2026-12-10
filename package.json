@@ -1,6 +1,6 @@
 {
   "name": "private-serve",
-  "version": "0.6.9",
+  "version": "0.7.0",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -44,6 +44,7 @@
           "external-upstreams.mjs",
           "index.html",
           "ui.css",
+          "private-theme.css",
           "brand-icon.png",
           "config.json",
           "vendor-icons/**",

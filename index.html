@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#F4F2EC">
+  <meta name="theme-color" content="#242139">
   <title>PrivateServe · 本机模型控制台</title>
   <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/private-theme.css">
   <link rel="icon" type="image/png" href="/brand-icon.png">
 </head>
 <body>
@@ -17,32 +18,35 @@
       <span class="brand-copy"><strong>PrivateServe</strong><span>本机模型服务</span></span>
     </a>
     <nav class="nav" aria-label="页面导航">
-      <a href="#overview" class="active"><span class="nav-idx">01</span><span class="nav-label">总览</span></a>
-      <a href="#sources"><span class="nav-idx">02</span><span class="nav-label">来源与账号</span></a>
-      <a href="#pool"><span class="nav-idx">03</span><span class="nav-label">模型池</span></a>
-      <a href="#models"><span class="nav-idx">04</span><span class="nav-label">模型目录</span></a>
-      <a href="#keys"><span class="nav-idx">05</span><span class="nav-label">API Key</span></a>
-      <a href="#updates"><span class="nav-idx">06</span><span class="nav-label">更新</span></a>
-      <a href="#guide"><span class="nav-idx">07</span><span class="nav-label">操作指引</span></a>
+      <span class="nav-group-label">工作空间</span>
+      <a href="#overview" class="active"><span class="nav-symbol" aria-hidden="true">⌂</span><span class="nav-label">总览</span></a>
+      <a href="#sources"><span class="nav-symbol" aria-hidden="true">⌁</span><span class="nav-label">来源与账号</span></a>
+      <a href="#models"><span class="nav-symbol" aria-hidden="true">▦</span><span class="nav-label">模型目录</span></a>
+      <a href="#pool"><span class="nav-symbol" aria-hidden="true">↬</span><span class="nav-label">模型池</span></a>
+      <a href="#keys"><span class="nav-symbol" aria-hidden="true">◇</span><span class="nav-label">API 密钥</span></a>
+      <span class="nav-group-label">其他</span>
+      <a href="#guide"><span class="nav-symbol" aria-hidden="true">▤</span><span class="nav-label">操作指引</span></a>
+      <a href="#updates"><span class="nav-symbol" aria-hidden="true">↻</span><span class="nav-label">软件更新</span></a>
     </nav>
     <div class="rail-foot">
-      <div class="local-pill" title="服务仅监听 127.0.0.1"><span class="pulse-dot" aria-hidden="true"></span><span>仅在本机运行</span></div>
+      <div class="local-pill" title="服务仅监听 127.0.0.1"><span class="pulse-dot" aria-hidden="true"></span><span>本机服务运行中</span></div>
+      <small>仅监听 127.0.0.1</small>
     </div>
   </header>
 
   <main class="main" id="main">
     <div class="view-head">
       <div class="view-head-main"><span class="view-kicker">工作区</span><span id="view-breadcrumb" class="view-crumb">总览</span></div>
-      <div class="view-head-status"><i aria-hidden="true"></i>服务运行中</div>
+      <div class="view-head-right"><div class="view-head-status"><i aria-hidden="true"></i>服务运行中</div><img src="/brand-icon.png" alt="" class="view-avatar"></div>
     </div>
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
 
     <section class="view" id="overview" aria-labelledby="overview-title">
       <div class="page-head hero-head">
-        <div class="page-head-text"><p class="overline">LOCAL MODEL GATEWAY · 运行概况</p><h1 id="overview-title">把模型接到<br>同一个本机入口。</h1><p class="lead">在这里管理来源、账号与模型池。CLI 使用一组本机地址和你生成的 API Key。</p><div class="hero-actions"><a class="button primary" href="#sources">管理模型来源 <span aria-hidden="true">↗</span></a><a class="button" href="#guide">查看操作指引</a></div></div>
-        <div class="hero-flow" aria-label="CLI 经本机网关连接模型来源"><span>你的 CLI</span><i aria-hidden="true">→</i><strong>LOCAL<br>GATEWAY</strong><i aria-hidden="true">→</i><span>模型来源</span></div>
+        <div class="page-head-text"><p class="overline">✦ 一切准备就绪</p><h1 id="overview-title">你的模型，就位啦。</h1><p class="lead">把分散的模型来源，收进同一个本机入口。</p><div class="hero-actions"><a class="button primary" href="#sources" data-source-tab="external">添加上游 <span aria-hidden="true">→</span></a><a class="button" href="#models">浏览模型</a></div></div>
+        <span class="hero-sticker">仅在本机 ♥</span><img class="hero-art" src="/brand-icon.png" alt="">
       </div>
-      <div class="dashboard-grid" aria-label="运行摘要"><div class="dashboard-stat"><span>监听地址</span><strong>127.0.0.1</strong><small>仅本机</small></div><div class="dashboard-stat"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>已接入的模型</small></div><div class="dashboard-stat"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>模型池中的分组</small></div></div>
+      <div class="dashboard-grid" aria-label="运行摘要"><div class="dashboard-stat"><span>本机服务</span><strong>运行中</strong><small>127.0.0.1</small></div><div class="dashboard-stat"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>已接入的模型</small></div><div class="dashboard-stat"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>模型池中的分组</small></div></div>
       <div class="overview-grid">
         <section class="block" aria-labelledby="connect-title">
           <div class="block-head"><h2 id="connect-title">连接你的 CLI</h2><span class="block-note">接入配置</span></div>
@@ -72,19 +76,21 @@
       </div>
       <section class="block route-panel" aria-labelledby="external-title"><div class="block-head"><h2 id="external-title">添加上游来源</h2><span class="block-note">独立接入 · OpenAI 兼容</span></div><p class="hint">选择来源，填入该来源的 API Key，再获取它实际提供的模型。这里的 Key 只保存在本机。</p><form id="external-form" class="external-form"><label>来源<select id="external-preset"></select></label><label>来源 ID<input id="external-id" required maxlength="32" placeholder="例如 openrouter"></label><label>名称<input id="external-name" required maxlength="60" placeholder="显示名称"></label><label class="external-wide">API Base URL<input id="external-url" required type="url" placeholder="https://example.com/v1"></label><label class="external-wide">上游 API Key<input id="external-key" type="password" autocomplete="off" placeholder="不需要 Key 的本机服务可留空"></label><button class="button primary" type="submit">保存并获取模型</button></form><div id="external-entries" class="pool-regions">正在读取上游来源…</div></section>
       <section class="block route-panel" aria-labelledby="source-pool-title"><div class="block-head"><h2 id="source-pool-title">多来源模型池</h2><span class="block-note">本机路由 · pool/auto</span></div><p class="hint">旧模型保留在默认组；自定义组内按请求轮询，失败时尝试组内下一个模型。pool/auto 覆盖全部分组。</p><div class="pool-controls"><label>全部分组的起点 <select id="source-pool-strategy"><option value="priority">默认组优先</option><option value="round-robin">分组轮换</option></select></label><label class="pool-model-select">默认组添加模型 <select id="source-pool-add-model"><option value="">正在读取模型…</option></select></label><button class="button" id="source-pool-add" type="button">加入默认组</button></div><div id="source-pool-targets" class="pool-regions">尚未添加模型</div><form id="source-pool-group-form" class="pool-group-form"><label>新建自定义分组 <input id="source-pool-group-name" maxlength="40" required placeholder="例如：编程模型"></label><button class="button" type="submit">新建分组</button></form><div id="source-pool-groups" class="pool-group-list"></div><p id="source-pool-last" class="hint">上次路由：暂无</p></section>
-      <div class="quick-grid">
+      <div class="overview-bottom"><section class="block overview-sources" aria-labelledby="overview-sources-title"><div class="block-head"><h2 id="overview-sources-title">模型来源</h2><a class="text-link" href="#sources">管理全部 →</a></div><div id="overview-source-summary"><div class="overview-source"><strong>WorkBuddy</strong><small>正在读取…</small></div><div class="overview-source"><strong>夸克 KBot</strong><small>正在读取…</small></div><div class="overview-source"><strong>本机 OpenCode</strong><small>正在读取…</small></div></div></section>
+      <div class="quick-grid"><div class="block-head"><h2>快捷操作</h2><a class="text-link" href="#guide">查看指引 →</a></div><div class="quick-links">
+        <a class="quick-link" href="#sources" data-source-tab="external"><span class="quick-icon" aria-hidden="true">＋</span><span class="quick-link-text"><strong>添加来源</strong><small>接入新的上游</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
+        <a class="quick-link" href="#keys"><span class="quick-icon" aria-hidden="true">◇</span><span class="quick-link-text"><strong>生成密钥</strong><small>给 CLI 使用</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
         <a class="quick-link" href="#pool"><span class="quick-icon" aria-hidden="true">◎</span><span class="quick-link-text"><strong>配置模型池</strong><small>分组轮询与故障切换</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-        <a class="quick-link" href="#keys"><span class="quick-icon" aria-hidden="true">⌁</span><span class="quick-link-text"><strong>管理 API Key</strong><small>为不同 CLI 分配独立权限</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
         <a class="quick-link" href="#models"><span class="quick-icon" aria-hidden="true">▦</span><span class="quick-link-text"><strong>测试上游模型</strong><small>查看倍率、上下文与可用状态</small></span><span class="quick-arrow" aria-hidden="true">→</span></a>
-      </div>
+      </div></div></div>
     </section>
 
-    <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">CONNECTIONS</p><h1 id="sources-page-title">来源与账号</h1><p class="lead">查看各来源的连接状态，管理 WorkBuddy 账号与扩展上游。</p></div></div><div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面"><button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button><button type="button" data-source-view="workbuddy" role="tab" aria-selected="false">WorkBuddy 账号</button><button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button></div><div id="sources-layout" class="sources-layout"></div></section>
+    <section class="view" id="sources" aria-labelledby="sources-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">来源管理 / 连接概况</p><h1 id="sources-page-title">来源与账号</h1><p class="lead">查看各来源的连接状态，管理 WorkBuddy 账号与扩展上游。</p></div></div><div class="workspace-tabs" id="source-view-tabs" role="tablist" aria-label="来源管理页面"><button type="button" data-source-view="status" class="active" role="tab" aria-selected="true">连接概况</button><button type="button" data-source-view="workbuddy" role="tab" aria-selected="false">WorkBuddy 账号</button><button type="button" data-source-view="external" role="tab" aria-selected="false">扩展上游</button></div><div id="sources-layout" class="sources-layout"></div></section>
 
-    <section class="view" id="pool" aria-labelledby="pool-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">ROUTING</p><h1 id="pool-page-title">模型池</h1><p class="lead">将模型编入分组，设定轮询与失败后的调用顺序。</p></div><a class="button" href="#models">查看分组模型</a></div><div id="pool-layout" class="pool-layout"></div></section>
+    <section class="view" id="pool" aria-labelledby="pool-page-title" hidden><div class="page-head"><div class="page-head-text"><p class="overline">路由 / 模型池</p><h1 id="pool-page-title">模型池</h1><p class="lead">将模型编入分组，设定轮询与失败后的调用顺序。</p></div><a class="button" href="#models">查看分组模型</a></div><div class="pool-hero"><span>全局入口</span><strong>pool/auto</strong><p>默认组和自定义分组的统一调用 ID，可复制到 CLI 使用。</p><button class="button" type="button" data-copy-text="pool/auto">复制模型 ID</button></div><div id="pool-layout" class="pool-layout"></div></section>
 
     <section class="view" id="keys" aria-labelledby="keys-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">Access Control</p><h1 id="keys-title">API Key</h1><p class="lead">给不同 CLI 分配独立的本机访问权限。</p></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">访问控制 / 密钥</p><h1 id="keys-title">API 密钥</h1><p class="lead">给不同 CLI 分配独立的本机访问权限。</p></div></div>
       <div class="keys-layout">
         <section class="block" aria-labelledby="key-manager-title">
           <div class="block-head"><h2 id="key-manager-title">访问密钥</h2><span class="block-note">创建与管理</span></div>
@@ -102,7 +108,7 @@
     </section>
 
     <section class="view" id="models" aria-labelledby="models-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">Upstream Catalog</p><h1 id="models-title">上游模型</h1><p class="lead">按来源与厂商浏览模型，复制 ID 或检查是否可用。</p></div><div class="page-actions"><button class="button primary" id="test-all" type="button" disabled>一键测试全部</button><button class="button" id="refresh-models" type="button">刷新目录</button></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">模型 / 目录</p><h1 id="models-title">上游模型目录</h1><p class="lead">按来源与厂商浏览模型，复制 ID 或检查是否可用。</p></div><div class="page-actions"><button class="button primary" id="test-all" type="button" disabled>一键测试全部</button><button class="button" id="refresh-models" type="button">刷新目录</button></div></div>
       <div class="source-tabs" id="model-sources" role="tablist" aria-label="模型来源"></div>
       <section class="catalog" aria-labelledby="active-source-title">
         <div class="catalog-head"><div class="catalog-head-text"><h2 id="active-source-title">正在读取模型</h2><p class="hint" id="active-source-meta">目录加载后可按模型名称或 ID 查找。</p><p class="catalog-count"><span id="source-count">—</span><span class="catalog-count-label">当前来源</span></p></div><label class="search-box"><span aria-hidden="true">⌕</span><span class="sr-only">搜索当前来源的模型</span><input id="model-search" type="search" placeholder="搜索模型名称或 ID"></label></div>
@@ -114,12 +120,12 @@
     </section>
 
     <section class="view" id="updates" aria-labelledby="updates-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">Application</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">应用 / 更新</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
       <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">PrivateServe</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
     </section>
 
     <section class="view guide-view" id="guide" aria-labelledby="guide-title" hidden>
-      <div class="page-head"><div class="page-head-text"><p class="overline">GET STARTED</p><h1 id="guide-title">操作指引</h1><p class="lead">按顺序完成四步，就能让同一台电脑上的 CLI 通过本机网关调用模型。</p></div><a class="button" href="#overview">返回总览</a></div>
+      <div class="page-head"><div class="page-head-text"><p class="overline">帮助 / 操作指引</p><h1 id="guide-title">操作指引</h1><p class="lead">按顺序完成四步，就能让同一台电脑上的 CLI 通过本机网关调用模型。</p></div><a class="button" href="#overview">返回总览</a></div>
       <div class="guide-steps">
         <article class="guide-step"><span class="guide-number">01</span><div><h2>连接一个模型来源</h2><p>打开“来源与账号”。可使用软件已支持的来源，或在“扩展上游”填写 OpenAI 兼容地址与该来源自己的 API Key。WorkBuddy、夸克等来源需要先完成各自的登录。</p><a class="button" href="#sources" data-source-tab="external">去添加上游 <span aria-hidden="true">→</span></a></div></article>
         <article class="guide-step"><span class="guide-number">02</span><div><h2>找到并测试模型</h2><p>在“模型目录”选择来源和厂商，点击模型卡片上的“测试”。成功后复制模型 ID；如果上游没有返回模型列表，可在扩展上游手动输入它提供的模型 ID。</p><a class="button" href="#models">去查看模型 <span aria-hidden="true">→</span></a></div></article>
@@ -149,10 +155,14 @@
     const sourcesBlock=document.querySelector('[aria-labelledby="sources-title"]'),externalBlock=document.querySelector('[aria-labelledby="external-title"]')
     $('sources-layout').append(sourcesBlock,externalBlock)
     $('pool-layout').append(document.querySelector('[aria-labelledby="source-pool-title"]'))
+    document.querySelector('.keys-layout').append(document.querySelector('[aria-labelledby="connect-title"]'))
     const sourceList=document.querySelector('.source-list'),sourceGrid=document.createElement('div')
     sourceGrid.className='source-grid'
     sourceGrid.append(...sourceList.querySelectorAll('.source-row'))
     sourceList.prepend(sourceGrid)
+    function renderOverviewSources(){const rows=[['WorkBuddy','accounts','upstream-badge'],['夸克 KBot','kbot-detail','kbot-badge'],['本机 OpenCode','opencode-detail','opencode-badge']];$('overview-source-summary').innerHTML=rows.map(([name,detail,badge])=>`<div class="overview-source"><span class="overview-source-icon">${name[0]}</span><span><strong>${name}</strong><small>${$(detail).textContent}</small></span><em>${$(badge).textContent}</em></div>`).join('')}
+    new MutationObserver(renderOverviewSources).observe(sourceGrid,{subtree:true,childList:true,characterData:true})
+    renderOverviewSources()
     const workbuddyBlock=document.createElement('section')
     workbuddyBlock.className='block workbuddy-block'
     workbuddyBlock.innerHTML='<div class="block-head"><h2>WorkBuddy 账号池</h2><span class="block-note">国内版与国际版</span></div>'
@@ -184,6 +194,7 @@
     $('key-form').onsubmit=async e=>{e.preventDefault();try{const result=await json('/admin/keys',{method:'POST',body:JSON.stringify({name:$('key-name').value})});$('key-name').value='';showSecret(result.key.secret);await loadKeys()}catch(e){notice(e.message,true)}}
     async function copyText(value,label='已复制'){try{await navigator.clipboard.writeText(value);toast(label);return}catch{const temp=document.createElement('textarea');temp.value=value;temp.style.position='fixed';temp.style.opacity='0';document.body.append(temp);temp.select();const copied=document.execCommand('copy');temp.remove();if(copied)toast(label);else notice('复制失败，请手动选中文本复制。',true)}}
     document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText($(b.dataset.copy).textContent))
+    document.querySelectorAll('[data-copy-text]').forEach(b=>b.onclick=()=>copyText(b.dataset.copyText,'模型 ID 已复制'))
     document.querySelectorAll('[data-source-tab]').forEach(link=>link.onclick=()=>showSourceView(link.dataset.sourceTab))
     async function loadHealth(){try{const h=await json('/healthz');$('accounts').innerHTML=`国内版 ${h.regions.cn} 个账号 · 国际版 ${h.regions.global} 个账号`;$('upstream-badge').textContent=h.regions.cn+h.regions.global>0?'已连接':'未连接'}catch(e){$('accounts').textContent=e.message;$('upstream-badge').textContent='不可用'}}
     async function loadWorkbuddyPool(){

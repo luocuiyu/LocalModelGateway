@@ -42,6 +42,7 @@ const SOURCE_POOL_PATH = path.join(DATA_DIR, 'source-pool.json')
 const EXTERNAL_UPSTREAMS_PATH = path.join(DATA_DIR, 'external-upstreams.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
+const PRIVATE_THEME_PATH = path.join(HERE, 'private-theme.css')
 const BRAND_ICON_PATH = path.join(HERE, 'brand-icon.png')
 
 const DEFAULTS = {
@@ -1925,6 +1926,14 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Content-Length': css.length, 'Cache-Control': 'no-store' })
       res.end(css)
     } catch { writeJson(res, 500, { error: 'Management styles are missing.' }) }
+    return
+  }
+  if (route === '/private-theme.css' && req.method === 'GET') {
+    try {
+      const css = fs.readFileSync(PRIVATE_THEME_PATH)
+      res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Content-Length': css.length, 'Cache-Control': 'no-store' })
+      res.end(css)
+    } catch { writeJson(res, 500, { error: 'PrivateServe theme is missing.' }) }
     return
   }
   if (route === '/brand-icon.png' && req.method === 'GET') {
