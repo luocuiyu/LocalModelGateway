@@ -23,6 +23,7 @@
       <a href="#models"><span class="nav-idx">04</span><span class="nav-label">模型目录</span></a>
       <a href="#keys"><span class="nav-idx">05</span><span class="nav-label">API Key</span></a>
       <a href="#updates"><span class="nav-idx">06</span><span class="nav-label">更新</span></a>
+      <a href="#guide"><span class="nav-idx">07</span><span class="nav-label">操作指引</span></a>
     </nav>
     <div class="rail-foot">
       <div class="local-pill" title="服务仅监听 127.0.0.1"><span class="pulse-dot" aria-hidden="true"></span><span>仅在本机运行</span></div>
@@ -38,7 +39,7 @@
 
     <section class="view" id="overview" aria-labelledby="overview-title">
       <div class="page-head hero-head">
-        <div class="page-head-text"><p class="overline">LOCAL MODEL GATEWAY · 运行概况</p><h1 id="overview-title">把模型接到<br>同一个本机入口。</h1><p class="lead">在这里管理来源、账号与模型池。CLI 使用一组本机地址和你生成的 API Key。</p><div class="hero-actions"><a class="button primary" href="#sources">管理模型来源 <span aria-hidden="true">↗</span></a><a class="button" href="#models">浏览模型目录</a></div></div>
+        <div class="page-head-text"><p class="overline">LOCAL MODEL GATEWAY · 运行概况</p><h1 id="overview-title">把模型接到<br>同一个本机入口。</h1><p class="lead">在这里管理来源、账号与模型池。CLI 使用一组本机地址和你生成的 API Key。</p><div class="hero-actions"><a class="button primary" href="#sources">管理模型来源 <span aria-hidden="true">↗</span></a><a class="button" href="#guide">查看操作指引</a></div></div>
         <div class="hero-flow" aria-label="CLI 经本机网关连接模型来源"><span>你的 CLI</span><i aria-hidden="true">→</i><strong>LOCAL<br>GATEWAY</strong><i aria-hidden="true">→</i><span>模型来源</span></div>
       </div>
       <div class="dashboard-grid" aria-label="运行摘要"><div class="dashboard-stat"><span>监听地址</span><strong>127.0.0.1</strong><small>仅本机</small></div><div class="dashboard-stat"><span>目录模型</span><strong id="dashboard-model-count">—</strong><small>已接入的模型</small></div><div class="dashboard-stat"><span>自定义分组</span><strong id="dashboard-group-count">—</strong><small>模型池中的分组</small></div></div>
@@ -116,6 +117,20 @@
       <div class="page-head"><div class="page-head-text"><p class="overline">Application</p><h1 id="updates-title">软件更新</h1><p class="lead">检查并安装新的桌面版本。</p></div></div>
       <section class="block update-panel" aria-labelledby="update-product-title"><div class="block-head"><h2 id="update-product-title">Local Model Gateway</h2><span class="block-note">当前安装</span></div><div class="version-line" id="version">正在读取版本…</div><div class="update-actions"><span id="update-state" class="hint">通过 GitHub Releases 检查更新</span><div class="page-actions"><button class="button primary" id="check-update" type="button">检查更新</button><button class="button" id="download-update" type="button" hidden>下载更新</button><button class="button primary" id="install-update" type="button" hidden>重启安装</button></div></div></section>
     </section>
+
+    <section class="view guide-view" id="guide" aria-labelledby="guide-title" hidden>
+      <div class="page-head"><div class="page-head-text"><p class="overline">GET STARTED</p><h1 id="guide-title">操作指引</h1><p class="lead">按顺序完成四步，就能让同一台电脑上的 CLI 通过本机网关调用模型。</p></div><a class="button" href="#overview">返回总览</a></div>
+      <div class="guide-steps">
+        <article class="guide-step"><span class="guide-number">01</span><div><h2>连接一个模型来源</h2><p>打开“来源与账号”。可使用软件已支持的来源，或在“扩展上游”填写 OpenAI 兼容地址与该来源自己的 API Key。WorkBuddy、夸克等来源需要先完成各自的登录。</p><a class="button" href="#sources" data-source-tab="external">去添加上游 <span aria-hidden="true">→</span></a></div></article>
+        <article class="guide-step"><span class="guide-number">02</span><div><h2>找到并测试模型</h2><p>在“模型目录”选择来源和厂商，点击模型卡片上的“测试”。成功后复制模型 ID；如果上游没有返回模型列表，可在扩展上游手动输入它提供的模型 ID。</p><a class="button" href="#models">去查看模型 <span aria-hidden="true">→</span></a></div></article>
+        <article class="guide-step"><span class="guide-number">03</span><div><h2>生成本机 API Key</h2><p>在“API Key”页填写用途名称并生成。弹窗中立即复制完整 Key；关闭后只能看到部分字符，如需新 Key 可重新生成，旧 Key 会失效。</p><a class="button" href="#keys">去生成 Key <span aria-hidden="true">→</span></a></div></article>
+        <article class="guide-step"><span class="guide-number">04</span><div><h2>填入你的 CLI</h2><p>在 CLI 中填入对应的本机 Base URL、刚生成的 Key 和已测试的模型 ID。OpenAI 兼容客户端用 <code>/v1</code> 地址；Anthropic 兼容客户端用不带 <code>/v1</code> 的地址。</p><div class="guide-addresses"><div><span>OpenAI 兼容 Base URL</span><code id="guide-openai-url"></code><button class="button" type="button" data-copy="guide-openai-url">复制</button></div><div><span>Anthropic 兼容 Base URL</span><code id="guide-anthropic-url"></code><button class="button" type="button" data-copy="guide-anthropic-url">复制</button></div></div></div></article>
+      </div>
+      <div class="guide-more">
+        <section class="block"><h2>需要自动切换模型？</h2><p>在“模型池”将已接入的模型加入默认组或自定义分组。调用 <code>pool/auto</code> 可使用全部已配置分组；也可在模型目录复制某个分组的模型 ID。</p><a class="text-link" href="#pool">配置模型池 <span aria-hidden="true">→</span></a></section>
+        <section class="block"><h2>调用失败时先检查</h2><p>确认来源已登录或 Key 有效、模型测试成功、CLI 填的是本机网关 Key 而不是上游 Key。若提示 401、429 或额度不足，到“来源与账号”检查对应账号状态。</p><a class="text-link" href="#sources">查看来源状态 <span aria-hidden="true">→</span></a></section>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -145,6 +160,8 @@
     showSourceView('status')
     $('base-url').textContent = `${base}/v1`
     $('anthropic-base').textContent = base
+    $('guide-openai-url').textContent = `${base}/v1`
+    $('guide-anthropic-url').textContent = base
     $('cli-config').textContent = `ANTHROPIC_BASE_URL=${base}\nANTHROPIC_API_KEY=<在上方生成的 API Key>`
     function notice(text, error=false){const el=$('notice');el.textContent=text;el.className=`notice show${error?' error':''}`}
     function toast(text){const el=$('toast');el.textContent=text;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1800)}
@@ -160,6 +177,7 @@
     $('key-form').onsubmit=async e=>{e.preventDefault();try{const result=await json('/admin/keys',{method:'POST',body:JSON.stringify({name:$('key-name').value})});$('key-name').value='';showSecret(result.key.secret);await loadKeys()}catch(e){notice(e.message,true)}}
     async function copyText(value,label='已复制'){try{await navigator.clipboard.writeText(value);toast(label);return}catch{const temp=document.createElement('textarea');temp.value=value;temp.style.position='fixed';temp.style.opacity='0';document.body.append(temp);temp.select();const copied=document.execCommand('copy');temp.remove();if(copied)toast(label);else notice('复制失败，请手动选中文本复制。',true)}}
     document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText($(b.dataset.copy).textContent))
+    document.querySelectorAll('[data-source-tab]').forEach(link=>link.onclick=()=>showSourceView(link.dataset.sourceTab))
     async function loadHealth(){try{const h=await json('/healthz');$('accounts').innerHTML=`国内版 ${h.regions.cn} 个账号 · 国际版 ${h.regions.global} 个账号`;$('upstream-badge').textContent=h.regions.cn+h.regions.global>0?'已连接':'未连接'}catch(e){$('accounts').textContent=e.message;$('upstream-badge').textContent='不可用'}}
     async function loadWorkbuddyPool(){
       try{
@@ -427,7 +445,7 @@
     $('workbuddy-regions').querySelectorAll('[data-region]').forEach(button=>button.onclick=()=>{selectedRegion=button.dataset.region;modelPage=1;renderModels()})
     $('test-all').onclick=testAllModels
     $('refresh-models').onclick=()=>{loadKilo();loadFreeLlm();loadOpenCode();loadKbot();loadAmd();loadExternal();loadWorkbuddyPool();loadSourcePool();loadWorkbuddyCredits(true);loadModels(true)}
-    function syncNav(){const views=['overview','sources','pool','models','keys','updates'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型目录',keys:'API Key',updates:'更新'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0)}
+    function syncNav(){const views=['overview','sources','pool','models','keys','updates','guide'];const current=views.includes(location.hash.slice(1))?location.hash.slice(1):'overview';document.querySelectorAll('.view').forEach(view=>view.hidden=view.id!==current);document.querySelectorAll('.nav a').forEach(link=>{const active=link.getAttribute('href')===`#${current}`;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});$('view-breadcrumb').textContent={overview:'总览',sources:'来源与账号',pool:'模型池',models:'模型目录',keys:'API Key',updates:'更新',guide:'操作指引'}[current];window.scrollTo(0,0);document.querySelector('.main').scrollTo(0,0)}
     addEventListener('hashchange',syncNav);syncNav()
     function updateState(value){const state=$('update-state');$('download-update').hidden=value.status!=='available';$('install-update').hidden=value.status!=='downloaded';const words={checking:'正在检查更新…',available:`发现新版本 ${value.version}`,latest:'已是最新版本',downloading:`正在下载 ${Math.round(value.percent||0)}%`,downloaded:`版本 ${value.version} 已下载，可以重启安装`,development:'开发环境不检查更新',error:`更新失败：${value.message||'未知错误'}`};state.textContent=words[value.status]||'等待检查更新'}
     if(window.desktop){window.desktop.version().then(v=>$('version').textContent=`当前版本 ${v}`);window.desktop.onUpdate(updateState);$('check-update').onclick=async()=>updateState(await window.desktop.checkUpdate());$('download-update').onclick=async()=>updateState(await window.desktop.downloadUpdate());$('install-update').onclick=()=>window.desktop.installUpdate()}else{$('version').textContent='网页模式';$('check-update').disabled=true;$('update-state').textContent='请从桌面程序打开以检查更新'}
