@@ -24,6 +24,7 @@ import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUs
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
 import { createWorkbuddyPool } from './workbuddy-pool.mjs'
+import { createSourcePoolRouter, normalizePoolModels } from './source-pool.mjs'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -36,6 +37,7 @@ const DATA_DIR = path.join(HOME, '.local-model-gateway')
 const KEYS_PATH = path.join(DATA_DIR, 'api-keys.json')
 const AMD_KEY_PATH = path.join(DATA_DIR, 'amd-api-key.json')
 const WORKBUDDY_POOL_PATH = path.join(DATA_DIR, 'workbuddy-pool.json')
+const SOURCE_POOL_PATH = path.join(DATA_DIR, 'source-pool.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
 
@@ -106,6 +108,19 @@ function writePoolSettings (settings) {
   const temp = `${WORKBUDDY_POOL_PATH}.${process.pid}.tmp`
   fs.writeFileSync(temp, JSON.stringify(settings, null, 2), { mode: 0o600 })
   fs.renameSync(temp, WORKBUDDY_POOL_PATH)
+}
+
+function readSourcePool () {
+  let saved = {}
+  try { saved = JSON.parse(fs.readFileSync(SOURCE_POOL_PATH, 'utf8')) } catch { /* optional */ }
+  return { models: Array.isArray(saved.models) ? saved.models : [], strategy: saved.strategy === 'round-robin' ? 'round-robin' : 'priority' }
+}
+
+function writeSourcePool (settings) {
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  const temp = `${SOURCE_POOL_PATH}.${process.pid}.tmp`
+  fs.writeFileSync(temp, JSON.stringify(settings, null, 2), { mode: 0o600 })
+  fs.renameSync(temp, SOURCE_POOL_PATH)
 }
 
 function apiKeyHash (key) {
@@ -1043,6 +1058,34 @@ async function catalog () {
 let kiloCatalogCache = { at: 0, models: [] }
 
 let amdCatalogCache = { at: 0, models: [] }
+function sourcePoolCatalog () {
+  const settings = readSourcePool()
+  if (!settings.models.length) return []
+  return [{ id: 'pool/auto', raw_id: 'auto', region: 'pool', display_name: `多来源模型池 · ${settings.models.length} 个上游`, created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null }]
+}
+
+const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => fetch(`http://127.0.0.1:${CONFIG.port}${request.anthropic ? '/v1/messages' : '/v1/chat/completions'}`, {
+  method: 'POST',
+  headers: { Authorization: `Bearer ${request.key}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ ...request.body, model }),
+  signal,
+}))
+
+async function proxySourcePool (req, body, res, anthropic = false) {
+  if (body.model !== 'pool/auto') { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '未知的模型池 ID。' } }); return }
+  const settings = readSourcePool()
+  if (!settings.models.length) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '请先在总览页配置多来源模型池。' } }); return }
+  const controller = new AbortController()
+  res.on('close', () => { if (!res.writableEnded) controller.abort() })
+  try {
+    const { response, model } = await sourcePoolRouter(settings.models, settings.strategy, { body, key: apiKeyFromRequest(req), anthropic }, AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]))
+    res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Local-Model-Gateway-Upstream': model })
+    if (response.body) Readable.fromWeb(response.body).pipe(res)
+    else res.end()
+  } catch (error) {
+    if (!res.headersSent) writeJson(res, Number(error.status) >= 400 && Number(error.status) < 600 ? error.status : 502, { error: { type: 'upstream_error', message: error.message } })
+  }
+}
 async function amdModelCatalog (force = false) {
   if (!force && Date.now() - amdCatalogCache.at < 10 * 60 * 1000) return amdCatalogCache.models
   const models = await fetchAmdCatalog()
@@ -1418,6 +1461,10 @@ async function handleMessages (req, res) {
   // the answer keeps the name the client asked for: Claude Code checks it.
   const alias = Object.prototype.hasOwnProperty.call(CONFIG.aliases ?? {}, requested) ? CONFIG.aliases[requested] : undefined
   const resolved = alias ?? requested
+  if (resolved.startsWith('pool/')) {
+    await proxySourcePool(req, { ...body, model: resolved }, res, true)
+    return
+  }
   if (resolved.startsWith('amd/')) {
     await proxyAmdChat({ ...body, model: resolved }, res, true)
     return
@@ -1579,6 +1626,10 @@ async function handleOpenAIChat (req, res) {
   try { body = JSON.parse(await readBody(req)) } catch { writeJson(res, 400, { error: { message: 'Invalid JSON', type: 'invalid_request_error' } }); return }
   const requested = String(body.model ?? '')
   const resolved = CONFIG.aliases?.[requested] ?? requested
+  if (resolved.startsWith('pool/')) {
+    await proxySourcePool(req, { ...body, model: resolved }, res)
+    return
+  }
   if (resolved.startsWith('amd/')) {
     await proxyAmdChat({ ...body, model: resolved }, res)
     return
@@ -1685,6 +1736,16 @@ async function kbotCompletion (body, res, anthropic = false, requested = body.mo
 }
 
 async function testUpstreamModel (modelId) {
+  if (modelId === 'pool/auto') {
+    const settings = readSourcePool()
+    if (!settings.models.length) throw new Error('模型池尚未配置上游。')
+    const failures = []
+    for (const target of settings.models) {
+      try { return { ...await testUpstreamModel(target), model: modelId, upstream: target } }
+      catch (error) { failures.push(`${target}: ${error.message}`) }
+    }
+    throw new Error(`模型池所有上游均不可用：${failures.join('；')}`)
+  }
   if (modelId.startsWith('amd/')) {
     const key = readAmdKey()
     if (!key) throw new Error('请先配置 AMD Radeon API Key。')
@@ -1905,9 +1966,23 @@ const server = http.createServer((req, res) => {
       writeJson(res, 200, { keys: readApiKeys().map(({ id, name, createdAt, rotatedAt, prefix, suffix }) => ({ id, name, createdAt, rotatedAt, prefix, suffix })) })
       return
     }
+    if (route === '/admin/source-pool' && req.method === 'GET') {
+      writeJson(res, 200, { ...readSourcePool(), last: sourcePoolRouter.status() })
+      return
+    }
+    if (route === '/admin/source-pool' && req.method === 'POST') {
+      readBody(req).then(raw => {
+        const input = JSON.parse(raw || '{}')
+        if (!Array.isArray(input.models) || input.models.length > 12 || !['priority', 'round-robin'].includes(input.strategy)) { writeJson(res, 400, { error: '请选择有效的模型和路由方式。' }); return }
+        const models = input.models.length ? normalizePoolModels(input.models) : []
+        writeSourcePool({ models, strategy: input.strategy })
+        writeJson(res, 200, { ok: true, models, strategy: input.strategy })
+      }).catch(error => writeJson(res, 400, { error: error.message }))
+      return
+    }
     if (route === '/admin/models' && req.method === 'GET') {
       if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0; amdCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd] }))
+      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...sourcePoolCatalog()] }))
         .catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
@@ -2062,7 +2137,7 @@ const server = http.createServer((req, res) => {
   }
   if (route === '/v1/models' || route === '/models') {
     Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => {
-      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd]
+      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...sourcePoolCatalog()]
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({

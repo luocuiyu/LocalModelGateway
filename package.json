@@ -1,6 +1,6 @@
 {
   "name": "local-model-gateway",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
@@ -40,6 +40,7 @@
           "server.mjs",
           "amd-adapter.mjs",
           "workbuddy-pool.mjs",
+          "source-pool.mjs",
           "index.html",
           "ui.css",
           "config.json",

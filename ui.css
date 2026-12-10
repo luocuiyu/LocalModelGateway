@@ -159,6 +159,9 @@ h3 { margin-bottom: 0; font-size: 14px; font-weight: 600; }
 .pool-account-actions .btn { min-height: 28px; padding: 0 8px; font-size: 11px; }
 .pool-account-actions .btn:disabled { opacity: .45; cursor: default; }
 .pool-next { padding: 4px 6px; border-radius: var(--radius-1); background: var(--accent-soft); color: var(--accent); font-size: 11px; }
+.route-panel { max-width: 1080px; margin-top: 34px; }
+.route-panel .pool-model-select { flex: 1 1 260px; min-width: 0; }
+.route-panel .pool-model-select select { width: 100%; min-width: 0; }
 .file-button { position: relative; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 

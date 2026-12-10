@@ -63,6 +63,12 @@ OpenCode 免费模型通过本机 OpenCode 的会话 API 调用，避免直接�
 
 Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/auto:coding`。CLI 继续使用本软件生成的 API Key 和原有 Base URL，可调用 Anthropic Messages、OpenAI Chat Completions 和 OpenAI Responses (`POST /v1/responses`)；软件内部再转发到 Router。`free-llm/auto` 会按 Router 的策略选择模型，失败时尝试其他可用免费上游。模型测试结果显示当前一次实际请求的状态。供应商 Key 不写入本机网关的 Key 列表，也不会随模型列表返回。
 
+## 多来源模型池
+
+借鉴 [XDTrees/dsh-xdpool](https://github.com/XDTrees/dsh-xdpool) 的模型链路思路，软件在总览页提供独立的多来源模型池。可以从已经接入的 WorkBuddy、Kilo、Free-LLM Router、OpenCode、夸克 KBot、AMD Radeon 模型中选择最多 12 个，调整先后顺序，并选择“按顺序优先”或“轮换起点”。配置后，CLI 使用 `pool/auto` 模型 ID 和原有本机 API Key；某一上游在返回响应前报错时，软件会尝试下一来源。上次使用的上游和尝试次数显示在总览页。流式响应开始后不能中途换源。
+
+此功能由本软件独立实现，不安装或运行 DSH 插件。XD Pool 仓库中的 77 家供应商目录并不表示这些模型都能免费调用；其中多数需要各自的 Key，有些还需要付费。当前模型池只使用本软件实际接入、且由用户加入的模型。配置保存在 `%USERPROFILE%\.local-model-gateway\source-pool.json`。
+
 ## WorkBuddy 凭据
 
 WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
@@ -85,6 +91,7 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 - `%USERPROFILE%\.local-model-gateway\workbuddy-pool.json`：账号池开关、指定账号和显示名称。
 - `%USERPROFILE%\.local-model-gateway\amd-api-key.json`：AMD Radeon 上游 API Key。
 - `%USERPROFILE%\.local-model-gateway\free-llm\`：Free-LLM Router 的加密供应商 Key、目录缓存与状态。
+- `%USERPROFILE%\.local-model-gateway\source-pool.json`：多来源模型池的模型顺序与分配方式。
 
 ## 更新
 
@@ -92,6 +99,6 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 
 ## 当前边界
 
-- 目前接入 Kilo 公开免费模型、本机 OpenCode 免费模型、Free-LLM Router 和可选的 WorkBuddy；后续可继续增加其他上游适配器。
+- 目前接入 Kilo 公开免费模型、本机 OpenCode 免费模型、Free-LLM Router、AMD Radeon、夸克 KBot 和可选的 WorkBuddy；多来源模型池可以路由这些已接入的来源。
 - WorkBuddy 的 OpenAI Chat Completions 流式响应仍会先收集完整上游回复；Kilo 的流式响应直接透传。
 - 更新代码已接入，正式更新依赖新软件的 GitHub Releases 发布渠道。
