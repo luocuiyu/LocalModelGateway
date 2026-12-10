@@ -1,6 +1,6 @@
 # Local Model Gateway
 
-本机运行的 Windows 模型 API 网关。CLI 使用本机 API Key 调用 Kilo 免费模型，也可接入 WorkBuddy。运行、模型目录和 API 服务都不需要 DSH。
+本机运行的 Windows 模型 API 网关。CLI 使用本机 API Key 调用 Kilo、AMD Radeon 等免费模型，也可接入 WorkBuddy。运行、模型目录和 API 服务都不需要 DSH。
 
 ## 夸克 KBot
 
@@ -45,6 +45,12 @@ OpenAI Chat Completions 兼容入口为 `POST http://127.0.0.1:8780/v1/chat/comp
 
 Kilo 免费模型无需上游 Key，但需要联网。上游公开目录标注免费模型的提示词可能被记录或用于改进服务，请勿提交敏感信息。
 
+## AMD Radeon 免费模型
+
+借鉴 [dsh-amd-free-model](https://github.com/jiuge613/dsh-amd-free-model) 的公开免费模型识别方法，网关直接连接 AMD Radeon Token Factory，不运行 DSH 插件。模型 ID 以 `amd/` 开头。目录从 AMD 的 `public_free` 分区实时读取，并逐个核对模型详情的免费分区、免费端点和共享 API 属性；付费专用实例不进入模型列表。AMD 目录可在未配置 Key 时浏览。
+
+使用前在总览页打开“获取免费 Key”，登录 AMD 账号生成 Key，再粘贴到软件中保存。软件会先调用 AMD 模型接口验证 Key，成功后将其保存在 `%USERPROFILE%\.local-model-gateway\amd-api-key.json`，不会向本机 CLI 显示。CLI 继续使用软件生成的本机 API Key，可通过 OpenAI Chat Completions 或 Anthropic Messages 请求 AMD 模型；流式响应直接转发。模型测试会发送一条短请求。AMD 公开目录中的积分数值是相对用量，并非本软件展示的积分倍率，因此倍率列显示“未提供”。
+
 ## 本机 OpenCode 免费模型
 
 需要本机安装并已配置 OpenCode CLI。网关会自动启动一个只监听随机本机端口的 OpenCode 服务，使用临时密码连接，退出网关时关闭该服务。模型列表从本机 OpenCode 获取，只显示其已连接的免费文本模型。模型 ID 以 `opencode/` 开头，例如 `opencode/mimo-v2.6-flash-free`。CLI 仍使用本软件生成的 API Key 和原有 Base URL。
@@ -61,7 +67,9 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
 
-总览页同时显示国内版与国际版的剩余积分、总额和套餐明细；刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
+同一区域保存多个 WorkBuddy 账号时，请求按账号轮换；遇到 401、402、403、429 或连接失败，会在尚未向 CLI 返回内容前尝试下一个账号。模型目录也会在当前账号读取失败时尝试其他账号。已经开始返回流式内容的请求不会中途切换账号。
+
+总览页同时显示国内版与国际版当前首个账号的剩余积分、总额和套餐明细；多账号积分不会相加。刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
 
 仍可手动导入包含 `auth.accessToken` 和 `auth.refreshToken` 明文字符串的旧版凭据 JSON。凭据保存在 `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`。桌面端新版 `.info` 文件含 `$wbEncrypted` 加密对象，不能直接导入。未登录时，其他模型来源及本机 API Key 功能照常工作。
 
@@ -72,6 +80,7 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 - `config.json`：监听端口、默认区域和模型别名。
 - `%USERPROFILE%\.local-model-gateway\api-keys.json`：仅保存本地 API Key 的哈希和展示元数据。
 - `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`：可选的 WorkBuddy 凭据，按国内版和国际版分目录保存。
+- `%USERPROFILE%\.local-model-gateway\amd-api-key.json`：AMD Radeon 上游 API Key。
 - `%USERPROFILE%\.local-model-gateway\free-llm\`：Free-LLM Router 的加密供应商 Key、目录缓存与状态。
 
 ## 更新
