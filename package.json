@@ -1,6 +1,6 @@
 {
   "name": "private-serve",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",

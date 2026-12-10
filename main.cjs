@@ -69,7 +69,8 @@ async function startServer() {
 }
 
 function createWindow() {
-  window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
+  window = new BrowserWindow({ width: 1160, height: 800, minWidth: 860, minHeight: 620, backgroundColor: '#FBF7F9', autoHideMenuBar: true, icon: app.isPackaged ? path.join(process.resourcesPath, 'icon.ico') : path.join(__dirname, 'icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } })
+  window.setMenu(null)
   window.loadURL(url)
   window.webContents.once('did-finish-load', () => {
     if (app.isPackaged) setTimeout(() => { checkForUpdates() }, 2000)
