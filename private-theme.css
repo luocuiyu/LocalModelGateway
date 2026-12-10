@@ -163,7 +163,11 @@ select:focus, input:focus { border-color: #d780a8; }
 .pool-group-route small { color: var(--ink-3); }
 
 /* Model catalog */
-.source-tabs { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 14px; overflow-x: auto; border: 0; border-radius: 0; background: transparent; scrollbar-width: thin; }
+.source-tabs { display: flex; flex-wrap: nowrap; gap: 8px; margin-bottom: 14px; padding-bottom: 6px; overflow-x: auto; border: 0; border-radius: 0; background: transparent; }
+.source-tabs::-webkit-scrollbar { height: 16px; }
+.source-tabs::-webkit-scrollbar-track { border-radius: 9px; background: #f2e5ed; }
+.source-tabs::-webkit-scrollbar-thumb { min-width: 64px; border: 2px solid #f2e5ed; border-radius: 9px; background: #c879a0; }
+.source-tabs::-webkit-scrollbar-thumb:hover { background: #aa557f; }
 .source-tabs .source-card { display: inline-flex; flex-direction: row; flex: none; align-items: center; justify-content: center; min-height: 34px; gap: 6px; padding: 0 13px; border: 1px solid #eadde7; border-radius: 20px; background: #fff; }
 .source-tabs .source-card:hover { border-color: #e4a2bf; background: #fff5f9; }
 .source-tabs .source-card.active { border-color: #dc8cad; background: #f7b8d0; }
