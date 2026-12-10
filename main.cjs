@@ -86,7 +86,11 @@ function createWindow() {
   })
 }
 
-function emitUpdate(state) { window?.webContents.send('update-status', state) }
+let updateState = { status: 'checking' }
+function emitUpdate(state) {
+  updateState = state
+  window?.webContents.send('update-status', state)
+}
 autoUpdater.autoDownload = false
 autoUpdater.on('checking-for-update', () => emitUpdate({ status: 'checking' }))
 autoUpdater.on('update-available', info => emitUpdate({ status: 'available', version: info.version }))
@@ -97,10 +101,10 @@ autoUpdater.on('error', error => emitUpdate({ status: 'error', message: error.me
 
 ipcMain.handle('update:check', async () => {
   if (!app.isPackaged) return { status: 'development' }
-  try { await autoUpdater.checkForUpdates(); return { status: 'checking' } }
+  try { await autoUpdater.checkForUpdates(); return updateState }
   catch (error) { return { status: 'error', message: error.message } }
 })
-ipcMain.handle('update:download', async () => { try { await autoUpdater.downloadUpdate(); return { status: 'downloading' } } catch (error) { return { status: 'error', message: error.message } } })
+ipcMain.handle('update:download', async () => { try { await autoUpdater.downloadUpdate(); return updateState } catch (error) { return { status: 'error', message: error.message } } })
 ipcMain.handle('update:install', () => { autoUpdater.quitAndInstall() })
 ipcMain.handle('app:version', () => app.getVersion())
 
