@@ -1,5 +1,7 @@
 # Local Model Gateway
 
+0.6.7 起桌面控制台采用顶部导航：总览展示本机入口与运行摘要；“来源与账号”管理 WorkBuddy、多来源状态和扩展上游；“模型池”管理自定义分组；“模型目录”按来源和厂商以卡片展示模型、倍率、上下文与测试结果。现有本机 API 路径、模型 ID 和配置文件保持兼容。
+
 本机运行的 Windows 模型 API 网关。CLI 使用本机 API Key 调用 Kilo、AMD Radeon 等免费模型，也可接入 WorkBuddy。运行、模型目录和 API 服务都不需要 DSH。
 
 ## 夸克 KBot

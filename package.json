@@ -1,6 +1,6 @@
 {
   "name": "local-model-gateway",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "private": true,
   "description": "本机多 CLI 模型 API 网关",
   "main": "main.cjs",
