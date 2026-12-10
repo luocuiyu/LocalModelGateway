@@ -22,6 +22,8 @@ import { spawn } from 'node:child_process'
 import { readAccount as readKbotAccount } from './kbot-adapter/src/account.mjs'
 import { listModels as listKbotModels, chat as kbotChat, readUsage as readKbotUsage } from './kbot-adapter/src/harness.mjs'
 import { findQuark } from './kbot-adapter/src/kernel.mjs'
+import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
+import { createWorkbuddyPool } from './workbuddy-pool.mjs'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -32,6 +34,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(HERE, 'config.json')
 const DATA_DIR = path.join(HOME, '.local-model-gateway')
 const KEYS_PATH = path.join(DATA_DIR, 'api-keys.json')
+const AMD_KEY_PATH = path.join(DATA_DIR, 'amd-api-key.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
 
@@ -78,6 +81,17 @@ function writeApiKeys (keys) {
   const temp = `${KEYS_PATH}.${process.pid}.tmp`
   fs.writeFileSync(temp, JSON.stringify(keys, null, 2), { mode: 0o600 })
   fs.renameSync(temp, KEYS_PATH)
+}
+
+function readAmdKey () {
+  try { return JSON.parse(fs.readFileSync(AMD_KEY_PATH, 'utf8')).key || '' } catch { return '' }
+}
+
+function writeAmdKey (key) {
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  const temp = `${AMD_KEY_PATH}.${process.pid}.tmp`
+  fs.writeFileSync(temp, JSON.stringify({ key }), { mode: 0o600 })
+  fs.renameSync(temp, AMD_KEY_PATH)
 }
 
 function apiKeyHash (key) {
@@ -415,6 +429,12 @@ function streamChat (cred, body, signal) {
     if (signal) signal.addEventListener('abort', () => req.destroy(), { once: true })
   })
 }
+
+const streamChatWithFailover = createWorkbuddyPool({
+  credentials: region => credentials()[region],
+  refresh: refreshIfNeeded,
+  send: streamChat,
+})
 
 // ---------------------------------------------------------------------------
 // The channel gate
@@ -890,7 +910,17 @@ function collectFromStream (upstream) {
 let catalogCache = { at: 0, models: { cn: [], global: [] } }
 
 async function fetchCatalog (region) {
-  const cred = await refreshIfNeeded(credentialFor(region))
+  const accounts = credentials()[region]
+  if (!accounts.length) throw Object.assign(new Error(`no WorkBuddy sign-in found for the ${region} region`), { status: 401 })
+  let lastError
+  for (const account of accounts) {
+    try { return await fetchCatalogWithCredential(region, await refreshIfNeeded(account)) }
+    catch (error) { lastError = error }
+  }
+  throw lastError
+}
+
+async function fetchCatalogWithCredential (region, cred) {
   const target = new URL(`${region === 'global' ? GLOBAL_BASE : CN_CHAT_BASE}/v3/config`)
   const answer = await new Promise((resolve, reject) => {
     const req = https.request({
@@ -956,6 +986,33 @@ async function catalog () {
 }
 
 let kiloCatalogCache = { at: 0, models: [] }
+
+let amdCatalogCache = { at: 0, models: [] }
+async function amdModelCatalog (force = false) {
+  if (!force && Date.now() - amdCatalogCache.at < 10 * 60 * 1000) return amdCatalogCache.models
+  const models = await fetchAmdCatalog()
+  amdCatalogCache = { at: Date.now(), models }
+  return models
+}
+
+async function proxyAmdChat (body, res, anthropic = false) {
+  const key = readAmdKey()
+  if (!key) { writeJson(res, 401, { error: { type: 'authentication_error', message: '请先在总览页配置 AMD Radeon API Key。' } }); return }
+  const listed = await amdModelCatalog()
+  const selected = listed.find(model => model.id === body.model)
+  if (!selected) { writeJson(res, 400, { error: { type: 'invalid_request_error', message: '该模型不在 AMD 公开免费目录中。' } }); return }
+  const controller = new AbortController()
+  res.on('close', () => { if (!res.writableEnded) controller.abort() })
+  const response = await fetch(amdChatUrl(anthropic), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: body.stream ? 'text/event-stream' : 'application/json', ...(anthropic ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { Authorization: `Bearer ${key}` }) },
+    body: JSON.stringify({ ...body, model: selected.raw_id }),
+    signal: AbortSignal.any([controller.signal, AbortSignal.timeout(600000)]),
+  })
+  res.writeHead(response.status, { 'Content-Type': response.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' })
+  if (response.body) Readable.fromWeb(response.body).pipe(res)
+  else res.end()
+}
 
 async function kiloCatalog () {
   if (Date.now() - kiloCatalogCache.at < 30000) return kiloCatalogCache.models
@@ -1306,6 +1363,10 @@ async function handleMessages (req, res) {
   // the answer keeps the name the client asked for: Claude Code checks it.
   const alias = Object.prototype.hasOwnProperty.call(CONFIG.aliases ?? {}, requested) ? CONFIG.aliases[requested] : undefined
   const resolved = alias ?? requested
+  if (resolved.startsWith('amd/')) {
+    await proxyAmdChat({ ...body, model: resolved }, res, true)
+    return
+  }
   if (resolved.startsWith('free-llm/')) {
     if (resolved.length === 'free-llm/'.length) { anthropicError(res, 400, 'invalid_request_error', 'model is required'); return }
     proxyFreeLlm({ ...body, model: resolved }, res, '/v1/messages', true)
@@ -1331,17 +1392,14 @@ async function handleMessages (req, res) {
   const model = resolved.includes('/') ? resolved.slice(resolved.indexOf('/') + 1) : resolved
   if (model === '') { anthropicError(res, 400, 'invalid_request_error', 'model is required'); return }
 
-  let cred
-  try { cred = await refreshIfNeeded(credentialFor(region)) } catch (error) { anthropicError(res, 401, 'authentication_error', error.message); return }
-
   const wantsStream = body.stream !== false
   let upstreamBody = toUpstreamBody(body, model, false)
 
   let upstream
   try {
-    upstream = await streamChat(cred, upstreamBody)
+    upstream = await streamChatWithFailover(region, upstreamBody)
   } catch (error) {
-    anthropicError(res, 502, 'api_error', error.message)
+    anthropicError(res, error.status || 502, error.status === 401 ? 'authentication_error' : 'api_error', error.message)
     return
   }
 
@@ -1358,7 +1416,7 @@ async function handleMessages (req, res) {
       log('channel gate refused the body; retrying once with a perturbed copy')
       try {
         upstreamBody = toUpstreamBody(body, model, true)
-        upstream = await streamChat(cred, upstreamBody)
+        upstream = await streamChatWithFailover(region, upstreamBody)
       } catch (error) { anthropicError(res, 502, 'api_error', error.message); return }
       if (upstream.statusCode !== 200) {
         const second = []
@@ -1467,6 +1525,10 @@ async function handleOpenAIChat (req, res) {
   try { body = JSON.parse(await readBody(req)) } catch { writeJson(res, 400, { error: { message: 'Invalid JSON', type: 'invalid_request_error' } }); return }
   const requested = String(body.model ?? '')
   const resolved = CONFIG.aliases?.[requested] ?? requested
+  if (resolved.startsWith('amd/')) {
+    await proxyAmdChat({ ...body, model: resolved }, res)
+    return
+  }
   if (resolved.startsWith('kbot/')) {
     await kbotCompletion({ ...body, model: resolved }, res, false, requested)
     return
@@ -1490,10 +1552,10 @@ async function handleOpenAIChat (req, res) {
   const region = regionOf(resolved)
   const model = resolved.includes('/') ? resolved.slice(resolved.indexOf('/') + 1) : resolved
   if (!model) { writeJson(res, 400, { error: { message: 'model is required', type: 'invalid_request_error' } }); return }
-  let cred
-  try { cred = await refreshIfNeeded(credentialFor(region)) } catch (error) { writeJson(res, 401, { error: { message: error.message, type: 'authentication_error' } }); return }
   const translated = openaiToAnthropic(body)
-  let upstream = await streamChat(cred, toUpstreamBody(translated, model))
+  let upstream
+  try { upstream = await streamChatWithFailover(region, toUpstreamBody(translated, model)) }
+  catch (error) { writeJson(res, error.status || 502, { error: { message: error.message, type: error.status === 401 ? 'authentication_error' : 'upstream_error' } }); return }
   if (upstream.statusCode !== 200) {
     const chunks = []
     for await (const chunk of upstream) chunks.push(chunk)
@@ -1570,6 +1632,23 @@ async function kbotCompletion (body, res, anthropic = false, requested = body.mo
 }
 
 async function testUpstreamModel (modelId) {
+  if (modelId.startsWith('amd/')) {
+    const key = readAmdKey()
+    if (!key) throw new Error('请先配置 AMD Radeon API Key。')
+    const selected = (await amdModelCatalog()).find(model => model.id === modelId)
+    if (!selected) throw new Error('该模型不在 AMD 公开免费目录中。')
+    const started = Date.now()
+    const response = await fetch(amdChatUrl(), {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: selected.raw_id, messages: [{ role: 'user', content: 'Reply OK only.' }], max_tokens: 32, stream: false }),
+      signal: AbortSignal.timeout(60000),
+    })
+    const result = await response.json()
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${String(result.error?.message || result.message || '上游拒绝请求').slice(0, 200)}`)
+    const reply = String(result.choices?.[0]?.message?.content || '').trim()
+    if (!reply) throw new Error('上游未返回有效内容。')
+    return { ok: true, model: modelId, region: 'amd', latencyMs: Date.now() - started, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
+  }
   if (modelId.startsWith('kbot/')) {
     const selected = (await kbotCatalog()).find(model => model.id === modelId)
     if (!selected) throw new Error('该模型不在夸克 KBot 目录中。')
@@ -1619,13 +1698,12 @@ async function testUpstreamModel (modelId) {
   const selected = listed.find(entry => entry.id === modelId)
   if (!selected) throw new Error('该模型不在当前上游目录中。')
   const started = Date.now()
-  const cred = await refreshIfNeeded(credentialFor(region))
   const controller = new AbortController()
   let upstream
   const timer = setTimeout(() => { controller.abort(); upstream?.destroy(new Error('上游响应超时')) }, 45000)
   try {
     const body = toUpstreamBody({ messages: [{ role: 'user', content: '请只回复 OK' }], max_tokens: 16 }, selected.raw_id)
-    upstream = await streamChat(cred, body, controller.signal)
+    upstream = await streamChatWithFailover(region, body, controller.signal)
     if (upstream.statusCode !== 200) {
       const chunks = []
       for await (const chunk of upstream) chunks.push(chunk)
@@ -1706,9 +1784,29 @@ const server = http.createServer((req, res) => {
       return
     }
     if (route === '/admin/models' && req.method === 'GET') {
-      if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot]) => writeJson(res, 200, { data: [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot] }))
+      if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0; amdCatalogCache.at = 0 }
+      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot, ...amd] }))
         .catch(error => writeJson(res, 502, { error: error.message }))
+      return
+    }
+    if (route === '/admin/amd/status' && req.method === 'GET') {
+      amdModelCatalog().then(models => writeJson(res, 200, { available: true, configured: Boolean(readAmdKey()), models: models.length, keyUrl: AMD_KEY_URL }))
+        .catch(error => writeJson(res, 200, { available: false, configured: Boolean(readAmdKey()), models: 0, message: error.message, keyUrl: AMD_KEY_URL }))
+      return
+    }
+    if (route === '/admin/amd/key' && req.method === 'POST') {
+      readBody(req).then(async raw => {
+        const key = String(JSON.parse(raw || '{}').key || '').trim()
+        if (!key || key.length > 512) { writeJson(res, 400, { error: '请输入有效的 AMD API Key。' }); return }
+        await validateAmdKey(key)
+        writeAmdKey(key)
+        writeJson(res, 200, { ok: true })
+      }).catch(error => writeJson(res, 400, { error: error.message }))
+      return
+    }
+    if (route === '/admin/amd/key' && req.method === 'DELETE') {
+      try { fs.unlinkSync(AMD_KEY_PATH) } catch (error) { if (error.code !== 'ENOENT') { writeJson(res, 500, { error: error.message }); return } }
+      writeJson(res, 200, { ok: true })
       return
     }
     if (route === '/admin/free-llm/status' && req.method === 'GET') {
@@ -1841,8 +1939,8 @@ const server = http.createServer((req, res) => {
     if (!validApiKey(req)) { sendApiKeyError(res); return }
   }
   if (route === '/v1/models' || route === '/models') {
-    Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot]) => {
-      const list = [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot]
+    Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => {
+      const list = [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot, ...amd]
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({
