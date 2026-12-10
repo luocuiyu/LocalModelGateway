@@ -25,6 +25,7 @@ import { findQuark } from './kbot-adapter/src/kernel.mjs'
 import { AMD_KEY_URL, amdCatalog as fetchAmdCatalog, validateAmdKey, amdChatUrl } from './amd-adapter.mjs'
 import { createWorkbuddyPool } from './workbuddy-pool.mjs'
 import { createSourcePoolRouter, normalizePoolModels } from './source-pool.mjs'
+import { UPSTREAM_PRESETS, validateUpstream, normalizeUpstreamModels, externalModelId, resolveExternalModel, discoverUpstreamModels, sendUpstreamChat } from './external-upstreams.mjs'
 
 // ---------------------------------------------------------------------------
 // Config
@@ -38,6 +39,7 @@ const KEYS_PATH = path.join(DATA_DIR, 'api-keys.json')
 const AMD_KEY_PATH = path.join(DATA_DIR, 'amd-api-key.json')
 const WORKBUDDY_POOL_PATH = path.join(DATA_DIR, 'workbuddy-pool.json')
 const SOURCE_POOL_PATH = path.join(DATA_DIR, 'source-pool.json')
+const EXTERNAL_UPSTREAMS_PATH = path.join(DATA_DIR, 'external-upstreams.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
 
@@ -121,6 +123,20 @@ function writeSourcePool (settings) {
   const temp = `${SOURCE_POOL_PATH}.${process.pid}.tmp`
   fs.writeFileSync(temp, JSON.stringify(settings, null, 2), { mode: 0o600 })
   fs.renameSync(temp, SOURCE_POOL_PATH)
+}
+
+function readExternalUpstreams () {
+  try {
+    const entries = JSON.parse(fs.readFileSync(EXTERNAL_UPSTREAMS_PATH, 'utf8'))
+    return Array.isArray(entries) ? entries : []
+  } catch { return [] }
+}
+
+function writeExternalUpstreams (entries) {
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  const temp = `${EXTERNAL_UPSTREAMS_PATH}.${process.pid}.tmp`
+  fs.writeFileSync(temp, JSON.stringify(entries, null, 2), { mode: 0o600 })
+  fs.renameSync(temp, EXTERNAL_UPSTREAMS_PATH)
 }
 
 function apiKeyHash (key) {
@@ -1064,6 +1080,18 @@ function sourcePoolCatalog () {
   return [{ id: 'pool/auto', raw_id: 'auto', region: 'pool', display_name: `多来源模型池 · ${settings.models.length} 个上游`, created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null }]
 }
 
+function externalUpstreamCatalog () {
+  return readExternalUpstreams().filter(entry => entry.enabled).flatMap(entry => entry.models.map(rawId => ({
+    id: externalModelId(entry.id, rawId), raw_id: rawId, region: 'external', vendor: entry.name, display_name: `${entry.name} · ${rawId}`,
+    created_at: new Date(0).toISOString(), max_input: 0, max_output: 0, credit_multiplier: null, images: null, tool_call: null,
+  })))
+}
+
+async function externalChat (modelId, body) {
+  const { entry, rawId } = resolveExternalModel(readExternalUpstreams(), modelId)
+  return sendUpstreamChat(entry, { ...body, model: rawId })
+}
+
 const sourcePoolRouter = createSourcePoolRouter((model, request, signal) => fetch(`http://127.0.0.1:${CONFIG.port}${request.anthropic ? '/v1/messages' : '/v1/chat/completions'}`, {
   method: 'POST',
   headers: { Authorization: `Bearer ${request.key}`, 'Content-Type': 'application/json' },
@@ -1465,6 +1493,13 @@ async function handleMessages (req, res) {
     await proxySourcePool(req, { ...body, model: resolved }, res, true)
     return
   }
+  if (resolved.startsWith('ext/')) {
+    try {
+      const { entry } = resolveExternalModel(readExternalUpstreams(), resolved)
+      await handleCompatibleMessages(body, res, requested, resolved, `ext/${entry.id}/`, entry.name, chat => sendUpstreamChat(entry, { ...chat, stream_options: undefined }))
+    } catch (error) { anthropicError(res, 502, 'api_error', error.message) }
+    return
+  }
   if (resolved.startsWith('amd/')) {
     await proxyAmdChat({ ...body, model: resolved }, res, true)
     return
@@ -1630,6 +1665,11 @@ async function handleOpenAIChat (req, res) {
     await proxySourcePool(req, { ...body, model: resolved }, res)
     return
   }
+  if (resolved.startsWith('ext/')) {
+    try { await proxyCompatibleChat({ ...body, model: resolved }, res, '', chat => externalChat(resolved, chat)) }
+    catch (error) { writeJson(res, 502, { error: { type: 'upstream_error', message: error.message } }) }
+    return
+  }
   if (resolved.startsWith('amd/')) {
     await proxyAmdChat({ ...body, model: resolved }, res)
     return
@@ -1736,6 +1776,16 @@ async function kbotCompletion (body, res, anthropic = false, requested = body.mo
 }
 
 async function testUpstreamModel (modelId) {
+  if (modelId.startsWith('ext/')) {
+    const { entry, rawId } = resolveExternalModel(readExternalUpstreams(), modelId)
+    const started = Date.now()
+    const response = await sendUpstreamChat(entry, { model: rawId, messages: [{ role: 'user', content: 'Reply OK only.' }], max_tokens: 32, stream: false })
+    const result = await response.json()
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${String(result.error?.message || result.message || '上游拒绝请求').slice(0, 200)}`)
+    const reply = String(result.choices?.[0]?.message?.content || '').trim()
+    if (!reply) throw new Error('上游未返回有效内容。')
+    return { ok: true, model: modelId, region: 'external', latencyMs: Date.now() - started, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
+  }
   if (modelId === 'pool/auto') {
     const settings = readSourcePool()
     if (!settings.models.length) throw new Error('模型池尚未配置上游。')
@@ -1970,6 +2020,41 @@ const server = http.createServer((req, res) => {
       writeJson(res, 200, { ...readSourcePool(), last: sourcePoolRouter.status() })
       return
     }
+    if (route === '/admin/external-upstreams' && req.method === 'GET') {
+      writeJson(res, 200, { presets: UPSTREAM_PRESETS, entries: readExternalUpstreams().map(({ apiKey, ...entry }) => ({ ...entry, hasKey: Boolean(apiKey) })) })
+      return
+    }
+    if (route === '/admin/external-upstreams' && req.method === 'POST') {
+      readBody(req).then(raw => {
+        const input = JSON.parse(raw || '{}')
+        const entries = readExternalUpstreams()
+        const old = entries.find(entry => entry.id === String(input.id || '').trim().toLowerCase())
+        if (!old && entries.length >= 30) throw new Error('最多添加 30 个上游来源。')
+        const entry = validateUpstream({ ...old, ...input, apiKey: input.apiKey || old?.apiKey || '', models: input.models ?? old?.models ?? [] })
+        const index = entries.findIndex(item => item.id === entry.id)
+        if (index < 0) entries.push(entry); else entries[index] = entry
+        writeExternalUpstreams(entries)
+        writeJson(res, 200, { ok: true, id: entry.id })
+      }).catch(error => writeJson(res, 400, { error: error.message }))
+      return
+    }
+    const externalMatch = /^\/admin\/external-upstreams\/([a-z][a-z0-9-]{1,31})(?:\/(discover|models))?$/.exec(route)
+    if (externalMatch && req.method === 'DELETE' && !externalMatch[2]) {
+      const entries = readExternalUpstreams()
+      if (!entries.some(entry => entry.id === externalMatch[1])) { writeJson(res, 404, { error: '上游不存在。' }); return }
+      writeExternalUpstreams(entries.filter(entry => entry.id !== externalMatch[1]))
+      writeJson(res, 200, { ok: true })
+      return
+    }
+    if (externalMatch && req.method === 'POST' && externalMatch[2]) {
+      const entries = readExternalUpstreams()
+      const entry = entries.find(item => item.id === externalMatch[1])
+      if (!entry) { writeJson(res, 404, { error: '上游不存在。' }); return }
+      ;(externalMatch[2] === 'discover' ? discoverUpstreamModels(entry) : readBody(req).then(raw => normalizeUpstreamModels(JSON.parse(raw).models)))
+        .then(models => { entry.models = models; writeExternalUpstreams(entries); writeJson(res, 200, { ok: true, count: models.length }) })
+        .catch(error => writeJson(res, 400, { error: error.message }))
+      return
+    }
     if (route === '/admin/source-pool' && req.method === 'POST') {
       readBody(req).then(raw => {
         const input = JSON.parse(raw || '{}')
@@ -1982,7 +2067,7 @@ const server = http.createServer((req, res) => {
     }
     if (route === '/admin/models' && req.method === 'GET') {
       if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0; amdCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...sourcePoolCatalog()] }))
+      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...externalUpstreamCatalog(), ...sourcePoolCatalog()] }))
         .catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
@@ -2137,7 +2222,7 @@ const server = http.createServer((req, res) => {
   }
   if (route === '/v1/models' || route === '/models') {
     Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => {
-      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...sourcePoolCatalog()]
+      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd, ...externalUpstreamCatalog(), ...sourcePoolCatalog()]
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({

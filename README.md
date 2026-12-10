@@ -69,6 +69,12 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 此功能由本软件独立实现，不安装或运行 DSH 插件。XD Pool 仓库中的 77 家供应商目录并不表示这些模型都能免费调用；其中多数需要各自的 Key，有些还需要付费。当前模型池只使用本软件实际接入、且由用户加入的模型。配置保存在 `%USERPROFILE%\.local-model-gateway\source-pool.json`。
 
+### 扩展上游来源
+
+在总览页的“添加上游来源”中可选择 OpenRouter、Groq、Cerebras、Mistral、DeepSeek、Together AI、Fireworks AI、Hugging Face、Ollama、LM Studio、llama.cpp 模板，或填写自定义 OpenAI 兼容接口。输入来源的 API Key 后，点击“保存并获取模型”，软件会请求该来源的 `GET /models`，把实际返回的模型列入“上游模型”的“扩展上游”分类。如果来源没有模型目录，可手动填写其模型 ID。模型使用 `ext/<来源 ID>/<上游模型 ID>`，例如 `ext/openrouter/某模型 ID`；可直接通过本机 API Key 调用，也可加入 `pool/auto`。模型测试会发送短请求以验证实际调用。部分来源需要账号、额度或付费，添加来源本身不代表其模型已经可用。
+
+上游 Key 保存在 `%USERPROFILE%\.local-model-gateway\external-upstreams.json`，管理接口只返回是否已配置 Key，不回传明文。此功能参考 [XD Pool](https://github.com/XDTrees/dsh-xdpool) 的聚合来源思路，独立于 DSH 运行；当前支持 OpenAI 兼容上游，不包含 XD Pool 的全部登录渠道或供应商注册表。
+
 ## WorkBuddy 凭据
 
 WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
