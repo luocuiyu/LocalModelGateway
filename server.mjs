@@ -35,6 +35,7 @@ const CONFIG_PATH = path.join(HERE, 'config.json')
 const DATA_DIR = path.join(HOME, '.local-model-gateway')
 const KEYS_PATH = path.join(DATA_DIR, 'api-keys.json')
 const AMD_KEY_PATH = path.join(DATA_DIR, 'amd-api-key.json')
+const WORKBUDDY_POOL_PATH = path.join(DATA_DIR, 'workbuddy-pool.json')
 const UI_PATH = path.join(HERE, 'index.html')
 const UI_CSS_PATH = path.join(HERE, 'ui.css')
 
@@ -92,6 +93,19 @@ function writeAmdKey (key) {
   const temp = `${AMD_KEY_PATH}.${process.pid}.tmp`
   fs.writeFileSync(temp, JSON.stringify({ key }), { mode: 0o600 })
   fs.renameSync(temp, AMD_KEY_PATH)
+}
+
+function readPoolSettings () {
+  let saved = {}
+  try { saved = JSON.parse(fs.readFileSync(WORKBUDDY_POOL_PATH, 'utf8')) } catch { /* use defaults */ }
+  return { multiEnabled: saved.multiEnabled !== false, autoRotate: saved.autoRotate !== false, selected: saved.selected || {}, labels: saved.labels || {} }
+}
+
+function writePoolSettings (settings) {
+  fs.mkdirSync(DATA_DIR, { recursive: true })
+  const temp = `${WORKBUDDY_POOL_PATH}.${process.pid}.tmp`
+  fs.writeFileSync(temp, JSON.stringify(settings, null, 2), { mode: 0o600 })
+  fs.renameSync(temp, WORKBUDDY_POOL_PATH)
 }
 
 function apiKeyHash (key) {
@@ -201,6 +215,13 @@ function readVault () {
       } catch { /* a partial write is not a credential */ }
     }
     out[region].sort((a, b) => b.updatedAt - a.updatedAt)
+    const seen = new Set()
+    out[region] = out[region].filter(account => {
+      if (!account.uid) return true
+      if (seen.has(account.uid)) return false
+      seen.add(account.uid)
+      return true
+    })
   }
   return out
 }
@@ -266,20 +287,52 @@ function credentials () {
   return vaultCache
 }
 
+function accountId (account) { return createHash('sha256').update(account.file).digest('hex').slice(0, 12) }
+
+function accountName (account, settings = readPoolSettings()) {
+  return settings.labels[accountId(account)] || account.nickname || `账号 ${accountId(account).slice(0, 4)}`
+}
+
+function selectedAccount (region, settings = readPoolSettings()) {
+  const list = credentials()[region]
+  return list.find(account => accountId(account) === settings.selected[region]) || list[0]
+}
+
+function routingAccounts (region, pinnedId) {
+  const list = credentials()[region]
+  if (pinnedId) return list.filter(account => accountId(account) === pinnedId)
+  const settings = readPoolSettings()
+  if (settings.multiEnabled && settings.autoRotate) return list
+  const selected = selectedAccount(region, settings)
+  return selected ? [selected] : []
+}
+
+function workbuddyTarget (model, explicitRegion) {
+  const region = regionOf(model, explicitRegion)
+  const value = String(model || '')
+  const rest = value.startsWith(`${region}/`) ? value.slice(region.length + 1) : value
+  const pinned = /^([0-9a-f]{12})\/(.+)$/.exec(rest)
+  return { region, model: pinned ? pinned[2] : rest, pinnedId: pinned?.[1] || '' }
+}
+
+function displayWorkbuddyModels (models) {
+  const settings = readPoolSettings()
+  return ['cn', 'global'].flatMap(region => {
+    const accounts = credentials()[region]
+    const selected = selectedAccount(region, settings)
+    const pooled = settings.multiEnabled && settings.autoRotate && accounts.length > 1
+    const base = models[region].map(model => ({ ...model, display_name: `【${pooled ? '自动轮换池' : selected ? accountName(selected, settings) : '未登录'}】${model.display_name}` }))
+    if (!settings.multiEnabled || accounts.length < 2) return base
+    return [...base, ...accounts.flatMap(account => models[region].map(model => ({ ...model, id: `${region}/${accountId(account)}/${model.raw_id}`, display_name: `【${accountName(account, settings)}】${model.display_name}` })))]
+  })
+}
+
 function regionOf (model, explicit) {
   if (explicit === 'cn' || explicit === 'global') return explicit
   const lowered = String(model ?? '').toLowerCase()
   if (lowered.startsWith('global/') || lowered.endsWith('-sg')) return 'global'
   if (lowered.startsWith('cn/')) return 'cn'
   return CONFIG.defaultRegion
-}
-
-function credentialFor (region) {
-  const list = credentials()[region]
-  if (!list || list.length === 0) {
-    throw Object.assign(new Error(`no WorkBuddy sign-in found for the ${region} region`), { status: 401 })
-  }
-  return list[0]
 }
 
 function chatBase (cred) {
@@ -387,7 +440,9 @@ const workbuddyCreditsCache = new Map()
 async function workbuddyCredits (region, force = false) {
   const cached = workbuddyCreditsCache.get(region)
   if (!force && cached && Date.now() - cached.at < 60000) return cached.value
-  const cred = await refreshIfNeeded(credentialFor(region))
+  const account = selectedAccount(region)
+  if (!account) throw new Error(`尚未登录 WorkBuddy ${region === 'cn' ? '国内版' : '国际版'}。`)
+  const cred = await refreshIfNeeded(account)
   const endpoint = region === 'cn'
     ? 'https://www.workbuddy.cn/billing/meter/get-user-resource-summary'
     : 'https://www.workbuddy.ai/v2/billing/meter/get-user-resource'
@@ -431,7 +486,7 @@ function streamChat (cred, body, signal) {
 }
 
 const streamChatWithFailover = createWorkbuddyPool({
-  credentials: region => credentials()[region],
+  credentials: routingAccounts,
   refresh: refreshIfNeeded,
   send: streamChat,
 })
@@ -1388,8 +1443,7 @@ async function handleMessages (req, res) {
     await handleCompatibleMessages(body, res, requested, resolved, 'kilo/', 'Kilo', kiloChat)
     return
   }
-  const region = regionOf(resolved, body.wb_region)
-  const model = resolved.includes('/') ? resolved.slice(resolved.indexOf('/') + 1) : resolved
+  const { region, model, pinnedId } = workbuddyTarget(resolved, body.wb_region)
   if (model === '') { anthropicError(res, 400, 'invalid_request_error', 'model is required'); return }
 
   const wantsStream = body.stream !== false
@@ -1397,7 +1451,7 @@ async function handleMessages (req, res) {
 
   let upstream
   try {
-    upstream = await streamChatWithFailover(region, upstreamBody)
+    upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId)
   } catch (error) {
     anthropicError(res, error.status || 502, error.status === 401 ? 'authentication_error' : 'api_error', error.message)
     return
@@ -1416,7 +1470,7 @@ async function handleMessages (req, res) {
       log('channel gate refused the body; retrying once with a perturbed copy')
       try {
         upstreamBody = toUpstreamBody(body, model, true)
-        upstream = await streamChatWithFailover(region, upstreamBody)
+        upstream = await streamChatWithFailover(region, upstreamBody, undefined, pinnedId)
       } catch (error) { anthropicError(res, 502, 'api_error', error.message); return }
       if (upstream.statusCode !== 200) {
         const second = []
@@ -1549,12 +1603,11 @@ async function handleOpenAIChat (req, res) {
     await proxyCompatibleChat({ ...body, model: resolved }, res, 'kilo/', kiloChat)
     return
   }
-  const region = regionOf(resolved)
-  const model = resolved.includes('/') ? resolved.slice(resolved.indexOf('/') + 1) : resolved
+  const { region, model, pinnedId } = workbuddyTarget(resolved)
   if (!model) { writeJson(res, 400, { error: { message: 'model is required', type: 'invalid_request_error' } }); return }
   const translated = openaiToAnthropic(body)
   let upstream
-  try { upstream = await streamChatWithFailover(region, toUpstreamBody(translated, model)) }
+  try { upstream = await streamChatWithFailover(region, toUpstreamBody(translated, model), undefined, pinnedId) }
   catch (error) { writeJson(res, error.status || 502, { error: { message: error.message, type: error.status === 401 ? 'authentication_error' : 'upstream_error' } }); return }
   if (upstream.statusCode !== 200) {
     const chunks = []
@@ -1692,10 +1745,10 @@ async function testUpstreamModel (modelId) {
     if (!reply) throw new Error('上游未返回有效内容。')
     return { ok: true, model: modelId, region: 'kilo', latencyMs: Date.now() - started, reply: reply.slice(0, 80), checkedAt: new Date().toISOString() }
   }
-  const region = regionOf(modelId)
+  const { region, model: rawModel, pinnedId } = workbuddyTarget(modelId)
   if (!['cn', 'global'].includes(region) || !modelId.startsWith(`${region}/`)) throw new Error('请选择上游模型目录中的模型。')
   const listed = await fetchCatalog(region)
-  const selected = listed.find(entry => entry.id === modelId)
+  const selected = listed.find(entry => entry.raw_id === rawModel)
   if (!selected) throw new Error('该模型不在当前上游目录中。')
   const started = Date.now()
   const controller = new AbortController()
@@ -1703,7 +1756,7 @@ async function testUpstreamModel (modelId) {
   const timer = setTimeout(() => { controller.abort(); upstream?.destroy(new Error('上游响应超时')) }, 45000)
   try {
     const body = toUpstreamBody({ messages: [{ role: 'user', content: '请只回复 OK' }], max_tokens: 16 }, selected.raw_id)
-    upstream = await streamChatWithFailover(region, body, controller.signal)
+    upstream = await streamChatWithFailover(region, body, controller.signal, pinnedId)
     if (upstream.statusCode !== 200) {
       const chunks = []
       for await (const chunk of upstream) chunks.push(chunk)
@@ -1779,13 +1832,82 @@ const server = http.createServer((req, res) => {
       pollWorkbuddyLogin(loginMatch[1]).then(data => writeJson(res, 200, data)).catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
+    if (route === '/admin/workbuddy/accounts' && req.method === 'GET') {
+      const settings = readPoolSettings()
+      const groups = Object.fromEntries(['cn', 'global'].map(region => {
+        const accounts = credentials()[region]
+        const state = streamChatWithFailover.status(region)
+        const selected = selectedAccount(region, settings)
+        const rotating = settings.multiEnabled && settings.autoRotate
+        return [region, {
+          failovers: state.failovers,
+          accounts: accounts.map((account, index) => {
+            const id = accountId(account)
+            const recent = state.activity.get(account.file)
+            return { id, name: accountName(account, settings), selected: selected?.file === account.file, next: rotating ? index === state.nextIndex % accounts.length : selected?.file === account.file, lastUsedAt: recent?.at || null, lastStatus: recent?.status || null }
+          }),
+        }]
+      }))
+      writeJson(res, 200, { regions: groups, multiEnabled: settings.multiEnabled, autoRotate: settings.autoRotate })
+      return
+    }
+    if (route === '/admin/workbuddy/pool' && req.method === 'POST') {
+      readBody(req).then(raw => {
+        const input = JSON.parse(raw || '{}')
+        const settings = readPoolSettings()
+        if (typeof input.multiEnabled === 'boolean') settings.multiEnabled = input.multiEnabled
+        if (typeof input.autoRotate === 'boolean') settings.autoRotate = input.autoRotate
+        if (input.region && input.selectedId) {
+          if (!['cn', 'global'].includes(input.region) || !credentials()[input.region].some(account => accountId(account) === input.selectedId)) { writeJson(res, 400, { error: '账号不存在。' }); return }
+          settings.selected[input.region] = input.selectedId
+        }
+        writePoolSettings(settings)
+        if (input.region) workbuddyCreditsCache.delete(input.region)
+        writeJson(res, 200, { ok: true })
+      }).catch(error => writeJson(res, 400, { error: error.message }))
+      return
+    }
+    const accountMatch = /^\/admin\/workbuddy\/accounts\/([0-9a-f]{12})$/.exec(route)
+    if (accountMatch && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      const account = ['cn', 'global'].flatMap(region => credentials()[region]).find(item => accountId(item) === accountMatch[1])
+      if (!account) { writeJson(res, 404, { error: '账号不存在。' }); return }
+      if (req.method === 'PATCH') {
+        readBody(req).then(raw => {
+          const label = String(JSON.parse(raw || '{}').name || '').trim().slice(0, 40)
+          if (!label) { writeJson(res, 400, { error: '请输入账号名称。' }); return }
+          const settings = readPoolSettings()
+          settings.labels[accountMatch[1]] = label
+          writePoolSettings(settings)
+          writeJson(res, 200, { ok: true })
+        }).catch(error => writeJson(res, 400, { error: error.message }))
+        return
+      }
+      try {
+        const dir = path.join(CONFIG.vaultRoot, account.region)
+        for (const name of fs.readdirSync(dir).filter(name => name.endsWith('.json'))) {
+          const file = path.join(dir, name)
+          if (file === account.file) { fs.unlinkSync(file); continue }
+          if (!account.uid) continue
+          try { if (JSON.parse(fs.readFileSync(file, 'utf8')).account?.uid === account.uid) fs.unlinkSync(file) } catch { /* keep unrelated files */ }
+        }
+        const settings = readPoolSettings()
+        delete settings.labels[accountMatch[1]]
+        if (settings.selected[account.region] === accountMatch[1]) delete settings.selected[account.region]
+        writePoolSettings(settings)
+        vaultCache = null
+        catalogCache.at = 0
+        workbuddyCreditsCache.delete(account.region)
+        writeJson(res, 200, { ok: true })
+      } catch (error) { writeJson(res, 500, { error: error.message }) }
+      return
+    }
     if (route === '/admin/keys' && req.method === 'GET') {
       writeJson(res, 200, { keys: readApiKeys().map(({ id, name, createdAt, rotatedAt, prefix, suffix }) => ({ id, name, createdAt, rotatedAt, prefix, suffix })) })
       return
     }
     if (route === '/admin/models' && req.method === 'GET') {
       if (url.searchParams.get('refresh') === '1') { catalogCache.at = 0; kiloCatalogCache.at = 0; openCodeCatalogCache.at = 0; amdCatalogCache.at = 0 }
-      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot, ...amd] }))
+      Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => writeJson(res, 200, { data: [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd] }))
         .catch(error => writeJson(res, 502, { error: error.message }))
       return
     }
@@ -1940,7 +2062,7 @@ const server = http.createServer((req, res) => {
   }
   if (route === '/v1/models' || route === '/models') {
     Promise.all([catalog(), kiloCatalog().catch(() => []), freeLlmCatalog().catch(() => []), openCodeCatalog().catch(() => []), kbotCatalog().catch(() => []), amdModelCatalog().catch(() => [])]).then(([models, kilo, free, openCode, kbot, amd]) => {
-      const list = [...models.cn, ...models.global, ...kilo, ...free, ...openCode, ...kbot, ...amd]
+      const list = [...displayWorkbuddyModels(models), ...kilo, ...free, ...openCode, ...kbot, ...amd]
       writeJson(res, 200, {
         object: 'list',
         data: list.map(model => ({

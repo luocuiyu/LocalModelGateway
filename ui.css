@@ -141,6 +141,24 @@ h3 { margin-bottom: 0; font-size: 14px; font-weight: 600; }
 .kbot-usage span { padding: 9px 12px; border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-3); font-size: 12px; }
 .kbot-usage strong { margin-left: 6px; color: var(--ink); font-weight: 600; }
 .kbot-usage small { display: block; margin-top: 3px; color: var(--ink-3); font-size: 11px; }
+.pool-panel { margin: 14px 0 8px; padding: 16px; border: 1px solid var(--rule); border-radius: var(--radius-2); background: var(--paper-2); }
+.pool-heading, .pool-region-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pool-heading strong, .pool-region-head strong { font-size: 13px; font-weight: 600; }
+.pool-heading small, .pool-region-head span, .pool-empty { color: var(--ink-3); font-size: 11px; }
+.pool-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 14px 0; }
+.pool-controls label { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.pool-controls input { accent-color: var(--accent); }
+.pool-controls select { min-height: 32px; }
+.pool-regions { display: grid; gap: 12px; margin-top: 12px; }
+.pool-region { padding-top: 12px; border-top: 1px solid var(--rule); }
+.pool-region-head { margin-bottom: 8px; }
+.pool-account { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.pool-account-main, .pool-account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pool-account-main strong { font-size: 12px; font-weight: 600; }
+.pool-account-main code, .pool-account-main small { color: var(--ink-3); font-size: 11px; }
+.pool-account-actions .btn { min-height: 28px; padding: 0 8px; font-size: 11px; }
+.pool-account-actions .btn:disabled { opacity: .45; cursor: default; }
+.pool-next { padding: 4px 6px; border-radius: var(--radius-1); background: var(--accent-soft); color: var(--accent); font-size: 11px; }
 .file-button { position: relative; }
 .file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 

@@ -67,9 +67,11 @@ Free-LLM 模型使用 `free-llm/` 前缀，例如 `free-llm/auto`、`free-llm/au
 
 WorkBuddy 是可选来源。在总览页选择国内版或国际版，点击“登录 WorkBuddy”，在打开的网页完成登录。软件会自动等待授权、保存自己的访问令牌和刷新令牌，并在到期前尝试续期；无需读取桌面端的加密凭据文件，也无需运行或安装 DSH。登录链接 10 分钟后过期。
 
-同一区域保存多个 WorkBuddy 账号时，请求按账号轮换；遇到 401、402、403、429 或连接失败，会在尚未向 CLI 返回内容前尝试下一个账号。模型目录也会在当前账号读取失败时尝试其他账号。已经开始返回流式内容的请求不会中途切换账号。
+总览页的 WorkBuddy 账号池显示国内版和国际版的账号列表、最近请求状态及故障切换次数。可开启“启用多账号”和“自动轮换”，并通过区域选择和“添加账号”继续登录；也可给账号命名或移除。关闭自动轮换后，用“指定”选择该区域的默认账号。关闭多账号时，已保存的其他账号不会删除，默认模型只走指定账号。
 
-总览页同时显示国内版与国际版当前首个账号的剩余积分、总额和套餐明细；多账号积分不会相加。刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
+同一区域启用自动轮换时，请求按账号轮换；遇到 401、402、403、429 或连接失败，会在尚未向 CLI 返回内容前尝试下一个账号。模型目录也会在当前账号读取失败时尝试其他账号。已经开始返回流式内容的请求不会中途切换账号。WorkBuddy 模型名称以 `【自动轮换池】` 或 `【账号名称】` 开头；多账号模式下还列出每个账号的专属模型 ID（例如 `cn/<账号 ID>/<模型 ID>`），选择这种 ID 会固定使用该账号，不受自动轮换开关影响。旧的 `cn/<模型 ID>` 和 `global/<模型 ID>` 继续可用。
+
+总览页同时显示国内版与国际版指定账号的剩余积分、总额和套餐明细；多账号积分不会相加。刷新目录时重新读取。未登录或上游积分接口不可用时，会分别显示该地区的错误，不影响其他来源。
 
 仍可手动导入包含 `auth.accessToken` 和 `auth.refreshToken` 明文字符串的旧版凭据 JSON。凭据保存在 `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`。桌面端新版 `.info` 文件含 `$wbEncrypted` 加密对象，不能直接导入。未登录时，其他模型来源及本机 API Key 功能照常工作。
 
@@ -80,6 +82,7 @@ API Key 是本地网关凭据，与 WorkBuddy 上游登录凭据分开。每个�
 - `config.json`：监听端口、默认区域和模型别名。
 - `%USERPROFILE%\.local-model-gateway\api-keys.json`：仅保存本地 API Key 的哈希和展示元数据。
 - `%USERPROFILE%\.local-model-gateway\workbuddy-vault\`：可选的 WorkBuddy 凭据，按国内版和国际版分目录保存。
+- `%USERPROFILE%\.local-model-gateway\workbuddy-pool.json`：账号池开关、指定账号和显示名称。
 - `%USERPROFILE%\.local-model-gateway\amd-api-key.json`：AMD Radeon 上游 API Key。
 - `%USERPROFILE%\.local-model-gateway\free-llm\`：Free-LLM Router 的加密供应商 Key、目录缓存与状态。
 

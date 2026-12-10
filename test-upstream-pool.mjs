@@ -37,7 +37,7 @@ test('AMD catalog accepts only verified public free cards', async () => {
 test('WorkBuddy pool rotates and retries another account on rate limit', async () => {
   const used = []
   const pool = createWorkbuddyPool({
-    credentials: () => [{ id: 'first' }, { id: 'second' }],
+    credentials: (_region, pinnedId) => [{ id: 'first' }, { id: 'second' }].filter(account => !pinnedId || account.id === pinnedId),
     refresh: async account => account,
     send: async account => {
       used.push(account.id)
@@ -48,4 +48,7 @@ test('WorkBuddy pool rotates and retries another account on rate limit', async (
   assert.deepEqual(used, ['first', 'second'])
   assert.equal((await pool('cn', {})).statusCode, 200)
   assert.deepEqual(used, ['first', 'second', 'second'])
+  assert.equal(pool.status('cn').failovers, 1)
+  assert.equal((await pool('cn', {}, undefined, 'second')).statusCode, 200)
+  assert.deepEqual(used, ['first', 'second', 'second', 'second'])
 })
